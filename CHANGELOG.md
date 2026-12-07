@@ -5,6 +5,8 @@ All notable changes to `nvl/metafields` are documented here.
 
 ## [Unreleased]
 
+## [7.4.1] - 2026-12-07
+
 ### Changed
 
 - `MetafieldSet::$ownerType` is the registered owner alias, as in `MetafieldsSynced`, instead of the owner's morph class (a model class name without a morph map).
@@ -16,6 +18,12 @@ All notable changes to `nvl/metafields` are documented here.
 - Reference-list items and reference-list defaults (array or JSON string) are stored trimmed, like single references, and UUID reference identifiers are stored lower-cased. A padded list item or an upper-case UUID on a PostgreSQL `uuid` key no longer made every `MetafieldReader::forOwners()` batch containing the owner fail as an unavailable reference. Integer list items are stored as strings. Values stored earlier are not rewritten.
 - JSON, array and reference-list values and defaults given as JSON strings are rejected when the string itself exceeds `limits.maximum_json_bytes`; whitespace padding could store text far beyond the limit.
 - `MetafieldReader::forOwner()` rejects an unsupported locale, as `forOwners()` does.
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- Waves 1-3 correctness, security, curl reuse, and skill fixes across 15 packages
+<!-- NVL GENERATED CHANGES END -->
 
 ## [7.4.0] - 2026-11-17
 
