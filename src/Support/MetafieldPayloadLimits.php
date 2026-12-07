@@ -22,10 +22,7 @@ final class MetafieldPayloadLimits
             return false;
         }
 
-        if (strlen($encoded) > MetafieldConfiguration::positiveInteger(
-            'nvl-metafields.limits.maximum_json_bytes',
-            262_144,
-        )) {
+        if (! self::acceptsEncoded($encoded)) {
             return false;
         }
 
@@ -43,6 +40,17 @@ final class MetafieldPayloadLimits
                 'nvl-metafields.limits.maximum_json_items',
                 1_000,
             ),
+        );
+    }
+
+    /**
+     * Determine whether JSON text, as supplied and stored, stays within the configured byte limit.
+     */
+    public static function acceptsEncoded(string $json): bool
+    {
+        return strlen($json) <= MetafieldConfiguration::positiveInteger(
+            'nvl-metafields.limits.maximum_json_bytes',
+            262_144,
         );
     }
 

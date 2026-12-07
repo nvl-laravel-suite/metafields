@@ -2,14 +2,22 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Nvl\Metafields\Contracts\MetafieldBatchAuthorization;
 use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Services\MetafieldDefinitions;
+use Nvl\Metafields\Services\MetafieldReader;
 use Nvl\Metafields\Services\MetafieldValues;
+use Nvl\Metafields\Tests\Fixtures\BatchMetafieldPolicy;
 use Nvl\Metafields\Tests\Fixtures\TestMetafieldOwner;
+use Nvl\Metafields\Tests\Fixtures\UuidMetafieldReference;
 use Nvl\Support\Enums\SystemActor;
+use Nvl\Support\Owners\OwnerBatch;
 
 beforeEach(function (): void {
     foreach (['create', 'write', 'read'] as $ability) {
@@ -85,3 +93,51 @@ it('rejects identifiers an integer reference key cannot hold instead of sending 
     'out of range' => ['99999999999999999999', ''],
     'text only' => ['', 'target-'],
 ]);
+
+it('stores padded reference-list items and defaults in the form batch reads resolve', function (bool $asJson): void {
+    app()->instance(MetafieldBatchAuthorization::class, new BatchMetafieldPolicy);
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);
+    $defaulted = TestMetafieldOwner::query()->create(['name' => 'Defaulted']);
+    $target = TestMetafieldOwner::query()->create(['name' => 'Target']);
+    $padded = [' '.$target->id.' ', $target->id];
+    $definition = app(MetafieldDefinitions::class)->create([
+        'namespace' => 'product', 'key' => 'defaulted_bundle', 'type' => 'reference_list', 'referencedModelType' => 'products',
+        'defaultValue' => $asJson ? json_encode($padded, JSON_THROW_ON_ERROR) : $padded,
+        'assignment' => ['ownerType' => 'products', 'section' => 'general'],
+        'translations' => ['en' => ['title' => 'Defaulted bundle']],
+    ], SystemActor::Background);
+    $value = app(MetafieldValues::class)->set($owner, 'product.bundle', $padded, SystemActor::Background);
+
+    $result = app(MetafieldReader::class)->forOwners([$owner, $defaulted], SystemActor::Background);
+
+    expect(Metafield::query()->findOrFail($value->id)->getRawOriginal('value'))->toBe(json_encode([(string) $target->id, (string) $target->id]))
+        ->and($definition->getSerializableDefaultValue())->toBe([(string) $target->id, (string) $target->id])
+        ->and($result['order'])->toHaveCount(2);
+})->with(['array' => false, 'JSON string' => true]);
+
+it('stores upper-case UUID references lower-cased in the form batch reads resolve', function (): void {
+    app()->instance(MetafieldBatchAuthorization::class, new class extends BatchMetafieldPolicy
+    {
+        /** @param Builder<Model> $query */
+        public function scopeReferenceTargets(Authenticatable|SystemActor $actor, Builder $query, string $registeredReference, OwnerBatch $owners): void {}
+    });
+    config(['nvl-metafields.reference_models.uuid_targets' => UuidMetafieldReference::class]);
+    foreach (['uuid_related' => 'reference', 'uuid_bundle' => 'reference_list'] as $key => $type) {
+        app(MetafieldDefinitions::class)->create([
+            'namespace' => 'product', 'key' => $key, 'type' => $type, 'referencedModelType' => 'uuid_targets',
+            'assignment' => ['ownerType' => 'products', 'section' => 'general'],
+            'translations' => ['en' => ['title' => $key]],
+        ], SystemActor::Background);
+    }
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);
+    $target = UuidMetafieldReference::query()->create();
+    $upper = strtoupper($target->id);
+
+    $single = app(MetafieldValues::class)->set($owner, 'product.uuid_related', $upper, SystemActor::Background);
+    $list = app(MetafieldValues::class)->set($owner, 'product.uuid_bundle', [$upper], SystemActor::Background);
+    $result = app(MetafieldReader::class)->forOwners([$owner], SystemActor::Background);
+
+    expect($single->referenced_id)->toBe($target->id)
+        ->and(Metafield::query()->findOrFail($list->id)->getRawOriginal('value'))->toBe(json_encode([$target->id]))
+        ->and($result['order'])->toHaveCount(1);
+});

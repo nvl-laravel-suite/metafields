@@ -17,24 +17,35 @@ final class MetafieldDefinitionAssignmentSyncer
 {
     public function __construct(private OwnershipWriter $ownershipWriter) {}
 
-    /** @param DefinitionAssignment $assignment */
+    /**
+     * Write the assignment for its owner type; an existing row keeps stored values for omitted keys.
+     *
+     * @param  DefinitionAssignment  $assignment
+     */
     public function sync(
         MetafieldDefinition $definition,
         array $assignment,
     ): void {
         $ownerType = $assignment['ownerType'];
-        $uiConfig = $assignment['uiConfig'] ?? null;
         $definitionAssignment = $this->current($definition, $ownerType)
             ?? new MetafieldDefinitionAssignment(['definition_id' => $definition->id, 'owner_type' => $ownerType]);
 
-        $definitionAssignment->fill([
-            'section' => $assignment['section'],
-            'display_order' => ($assignment['displayOrder'] ?? 0),
-            'is_required' => ($assignment['isRequired'] ?? false),
-            'is_active' => ($assignment['isActive'] ?? true),
-            'ui_config' => $uiConfig,
-            ...(array_key_exists('ownerScopes', $assignment) ? ['owner_scopes' => $assignment['ownerScopes']] : []),
-        ]);
+        $attributes = ['section' => $assignment['section']];
+        $columns = [
+            'displayOrder' => ['display_order', 0],
+            'isRequired' => ['is_required', false],
+            'isActive' => ['is_active', true],
+            'uiConfig' => ['ui_config', null],
+            'ownerScopes' => ['owner_scopes', null],
+        ];
+        foreach ($columns as $key => [$column, $default]) {
+            if (array_key_exists($key, $assignment)) {
+                $attributes[$column] = $assignment[$key];
+            } elseif (! $definitionAssignment->exists) {
+                $attributes[$column] = $default;
+            }
+        }
+        $definitionAssignment->fill($attributes);
         if ($definitionAssignment->exists) {
             $definitionAssignment->save();
         } else {

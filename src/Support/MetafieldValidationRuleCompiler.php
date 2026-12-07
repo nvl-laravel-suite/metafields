@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nvl\Metafields\Support;
 
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use JsonException;
 use Nvl\Metafields\Enums\MetafieldTypeEnum;
@@ -144,6 +145,11 @@ final class MetafieldValidationRuleCompiler
         ?array $customRules,
         mixed $value,
     ): bool {
+        $structured = in_array($type, [MetafieldTypeEnum::Json, MetafieldTypeEnum::ArrayValue, MetafieldTypeEnum::ReferenceList], true);
+        if ($structured && is_string($value) && ! MetafieldPayloadLimits::acceptsEncoded($value)) {
+            return false;
+        }
+
         try {
             $normalized = self::normalizeValue($type, $value);
             if (is_string($normalized) && preg_match(self::STORABLE_TEXT_PATTERN, $normalized) !== 1) {
@@ -295,14 +301,20 @@ final class MetafieldValidationRuleCompiler
     /**
      * Return the canonical owner input that is both validated and stored.
      *
-     * Reference identifiers become trimmed strings, and blank numbers become null.
+     * Reference identifiers, including every reference-list item, become trimmed strings with
+     * UUIDs lower-cased, and blank numbers become null. A reference list supplied as a JSON
+     * string stays a JSON string.
      */
     public static function canonicalInput(MetafieldTypeEnum $type, mixed $value): mixed
     {
         if ($type === MetafieldTypeEnum::Reference && (is_int($value) || is_string($value))) {
-            $identifier = trim((string) $value);
+            $identifier = self::canonicalIdentifier($value);
 
             return $identifier === '' ? null : $identifier;
+        }
+
+        if ($type === MetafieldTypeEnum::ReferenceList) {
+            return self::canonicalReferenceList($value);
         }
 
         if (in_array($type, [MetafieldTypeEnum::Integer, MetafieldTypeEnum::Decimal, MetafieldTypeEnum::Float], true)
@@ -312,6 +324,36 @@ final class MetafieldValidationRuleCompiler
         }
 
         return $value;
+    }
+
+    /** Trim one reference identifier and lower-case a UUID, the form UUID keys are stored and compared in. */
+    private static function canonicalIdentifier(int|string $value): string
+    {
+        $identifier = trim((string) $value);
+
+        return Str::isUuid($identifier) ? strtolower($identifier) : $identifier;
+    }
+
+    /** Canonicalize every scalar item of a reference list, keeping other input for validation to reject. */
+    private static function canonicalReferenceList(mixed $value): mixed
+    {
+        $items = $value;
+        if (is_string($value)) {
+            try {
+                $items = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return $value;
+            }
+        }
+        if (! is_array($items) || ! array_is_list($items)) {
+            return $value;
+        }
+        $items = array_map(
+            static fn (mixed $item): mixed => is_int($item) || is_string($item) ? self::canonicalIdentifier($item) : $item,
+            $items,
+        );
+
+        return is_string($value) ? json_encode($items, JSON_THROW_ON_ERROR) : $items;
     }
 
     private static function normalizeValue(MetafieldTypeEnum $type, mixed $value): mixed

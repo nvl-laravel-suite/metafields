@@ -26,6 +26,10 @@ final class MetafieldJsonPropertySchemaValidator
             return false;
         }
 
+        if (is_string($value) && ! MetafieldPayloadLimits::acceptsEncoded($value)) {
+            return false;
+        }
+
         try {
             $normalized = self::normalizeValue($value);
         } catch (JsonException) {

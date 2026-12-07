@@ -59,6 +59,34 @@ it('bounds structured values supplied as JSON strings like their decoded arrays'
     'oversized array' => ['list', 'array', '['.implode(',', range(1, 1500)).']'],
 ]);
 
+it('bounds the stored JSON string itself, not only its decoded value', function (string $type, array $attributes, bool $localized): void {
+    $definition = hardeningDefinition('padded', $type, $attributes);
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);
+    $padded = '[1]'.str_repeat(' ', 300_000);
+    $value = $type === 'json' ? '{"a":1}'.str_repeat(' ', 300_000) : $padded;
+    $item = $localized
+        ? ['definitionId' => $definition->id, 'translations' => ['en' => $value]]
+        : ['definitionId' => $definition->id, 'value' => $value];
+
+    expect(fn () => app(MetafieldValues::class)->sync($owner, [$item], SystemActor::Background))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(MetafieldDefinitions::class)->create([
+            'namespace' => 'product', 'key' => 'padded_default', 'type' => $type,
+            'assignment' => ['ownerType' => 'products', 'section' => 'general'],
+            'translations' => ['en' => ['title' => 'Padded', ...($localized ? ['defaultValue' => $value] : [])]],
+            ...($localized ? [] : ['defaultValue' => $value]),
+            ...$attributes,
+        ], SystemActor::Background))
+        ->toThrow(ValidationException::class)
+        ->and(Metafield::query()->count())->toBe(0)
+        ->and(MetafieldTranslation::query()->count())->toBe(0);
+})->with([
+    'JSON' => ['json', [], false],
+    'localized JSON' => ['json', ['isTranslatable' => true], true],
+    'schema JSON' => ['json', ['jsonPropertySchema' => [['key' => 'a', 'type' => 'integer']]], false],
+    'array' => ['array', [], false],
+]);
+
 it('still accepts a bounded structured value supplied as a JSON string', function (): void {
     hardeningDefinition('data', 'json');
     $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);

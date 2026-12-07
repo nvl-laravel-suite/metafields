@@ -126,7 +126,7 @@ it('accepts exactly one localized set or restore across independent PostgreSQL p
             ->and($winner['metafield_id'])->toBe($initial->id)
             ->and($winner['set_events'])->toBe([[
                 'metafield_id' => $initial->id, 'definition_id' => $definition->id,
-                'owner_type' => $owner->getMorphClass(), 'owner_id' => (string) $owner->getKey(),
+                'owner_type' => 'products', 'owner_id' => (string) $owner->getKey(),
                 'revision' => 2, 'transaction_level' => 0,
             ]])
             ->and($winner['sync_events'])->toBe([[$initial->id]])

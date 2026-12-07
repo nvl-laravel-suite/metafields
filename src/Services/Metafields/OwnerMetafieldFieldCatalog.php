@@ -13,6 +13,7 @@ use Nvl\Metafields\Models\MetafieldDefinitionAssignment;
 use Nvl\Metafields\Support\MetafieldOwnerPredicate;
 use Nvl\Metafields\Support\MetafieldOwnerRegistry;
 use Nvl\Metafields\Support\MetafieldOwnerScope;
+use Nvl\Support\Contracts\LocaleCatalog;
 
 /**
  * Builds consumer-safe assigned field payloads for one registered owner.
@@ -27,15 +28,21 @@ final readonly class OwnerMetafieldFieldCatalog
     public function __construct(
         private MetafieldOwnerRegistry $ownerRegistry,
         private OwnerMetafieldRecordFinder $recordFinder,
+        private LocaleCatalog $locales,
     ) {}
 
     /**
      * List active assigned fields and current values for an admitted canonical owner.
      *
+     * A requested locale must be supported, as in batch reads; values keep every stored locale.
+     *
      * @return Collection<int, array{definition: MetafieldDefinition, assignment: MetafieldDefinitionAssignment, value: ?Metafield}>
      */
     public function list(Model $owner, ?string $locale = null): Collection
     {
+        if ($locale !== null) {
+            $this->locales->assertSupported($locale);
+        }
         $ownerType = $this->ownerRegistry->resolveOwnerType($owner);
 
         $query = MetafieldDefinitionAssignment::query()

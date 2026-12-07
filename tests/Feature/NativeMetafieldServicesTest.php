@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Nvl\Metafields\Contracts\MetafieldBatchAuthorization;
 use Nvl\Metafields\Enums\MetafieldAbility;
+use Nvl\Metafields\Events\MetafieldSet;
+use Nvl\Metafields\Events\MetafieldsSynced;
+use Nvl\Metafields\Exceptions\InvalidMetafieldMutationException;
 use Nvl\Metafields\Exceptions\StaleMetafieldVersionException;
 use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Models\MetafieldDefinition;
@@ -25,6 +29,7 @@ use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use Nvl\Support\Ownership\Services\DisabledOwnershipQueueContext;
 use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Translatable\Enums\TranslationSyncMode;
+use Nvl\Translatable\Exceptions\InvalidLocaleException;
 
 beforeEach(function (): void {
     foreach (['create', 'update', 'archive', 'delete', 'grant', 'revoke', 'import', 'write', 'read'] as $ability) {
@@ -737,4 +742,79 @@ it('round trips required references through set and sync', function (): void {
     ], SystemActor::Background)->sole();
     expect($synced->referenced_id)->toBe((string) $second->id)
         ->and(app(MetafieldReader::class)->forOwner($owner, SystemActor::Background)->sole()['value'])->not->toBeNull();
+});
+
+it('accepts definitions for a planned owner but rejects every value write until it is live', function (): void {
+    config(['nvl-metafields.owners.products.runtime_status' => 'planned']);
+    $definition = app(MetafieldDefinitions::class)->create([
+        'namespace' => 'product', 'key' => 'planned', 'type' => 'string',
+        'assignment' => ['ownerType' => 'products', 'section' => 'general'],
+        'translations' => ['en' => ['title' => 'Planned']],
+    ], SystemActor::Background);
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);
+    $values = app(MetafieldValues::class);
+
+    expect(fn () => $values->set($owner, 'product.planned', 'Value', SystemActor::Background))
+        ->toThrow(InvalidMetafieldMutationException::class, 'planned')
+        ->and(fn () => $values->sync($owner, [['definitionId' => $definition->id, 'value' => 'Value']], SystemActor::Background))
+        ->toThrow(InvalidMetafieldMutationException::class, 'planned')
+        ->and(Metafield::query()->count())->toBe(0);
+
+    config(['nvl-metafields.owners.products.runtime_status' => 'live']);
+    $stored = $values->set($owner, 'product.planned', 'Value', SystemActor::Background);
+    config(['nvl-metafields.owners.products.runtime_status' => 'planned']);
+
+    expect(fn () => $values->delete($owner, $definition, $stored->revision, SystemActor::Background))
+        ->toThrow(InvalidMetafieldMutationException::class, 'planned')
+        ->and(Metafield::query()->sole()->trashed())->toBeFalse();
+});
+
+it('names the registered owner alias, never the model class, in set and sync events', function (): void {
+    app(MetafieldDefinitions::class)->create([
+        'namespace' => 'product', 'key' => 'headline', 'type' => 'string',
+        'assignment' => ['ownerType' => 'products', 'section' => 'general'],
+        'translations' => ['en' => ['title' => 'Headline']],
+    ], SystemActor::Background);
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);
+    $types = [];
+    Event::listen(MetafieldSet::class, static function (MetafieldSet $event) use (&$types): void {
+        $types['set'] = $event->ownerType;
+    });
+    Event::listen(MetafieldsSynced::class, static function (MetafieldsSynced $event) use (&$types): void {
+        $types['synced'] = $event->ownerType;
+    });
+
+    app(MetafieldValues::class)->set($owner, 'product.headline', 'Hello', SystemActor::Background);
+
+    expect($types)->toBe(['synced' => 'products', 'set' => 'products']);
+});
+
+it('rejects an unsupported locale for a single owner read as batch reads do', function (): void {
+    Gate::define('metafields.owner', static fn (SystemActor $actor): bool => true);
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Owner']);
+
+    expect(app(MetafieldReader::class)->forOwner($owner, SystemActor::Background, 'bg'))->toHaveCount(0)
+        ->and(fn () => app(MetafieldReader::class)->forOwner($owner, SystemActor::Background, 'xx'))
+        ->toThrow(InvalidLocaleException::class);
+});
+
+it('keeps stored assignment settings that an assignment update omits', function (): void {
+    $definitions = app(MetafieldDefinitions::class);
+    $definition = $definitions->create([
+        'namespace' => 'product', 'key' => 'configured', 'type' => 'string',
+        'assignment' => [
+            'ownerType' => 'products', 'section' => 'general', 'displayOrder' => 7, 'isRequired' => true,
+            'isActive' => false, 'uiConfig' => ['widget' => 'textarea'], 'ownerScopes' => ['digital'],
+        ],
+        'translations' => ['en' => ['title' => 'Configured']],
+    ], SystemActor::Background);
+
+    $updated = $definitions->update($definition, ['assignment' => ['ownerType' => 'products', 'section' => 'general', 'displayOrder' => 3]], $definition->revision, SystemActor::Background);
+    $assignment = $updated->assignments->sole();
+
+    expect($assignment->display_order)->toBe(3)
+        ->and($assignment->is_required)->toBeTrue()
+        ->and($assignment->is_active)->toBeFalse()
+        ->and($assignment->ui_config)->toBe(['widget' => 'textarea'])
+        ->and($assignment->owner_scopes)->toBe(['digital']);
 });

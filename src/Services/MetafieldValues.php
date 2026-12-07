@@ -120,6 +120,9 @@ final class MetafieldValues
         ): Collection {
             $owner = $this->ownerResolver->canonical($owner, lock: true);
             $ownerType = $this->ownerRegistry->resolveOwnerType($owner);
+            if (! $this->ownerRegistry->supportsRuntimeEditing($ownerType)) {
+                throw new InvalidMetafieldMutationException("Metafield owner type [{$ownerType}] is planned and does not accept values.");
+            }
             $this->authorization->authorizeOwner($actor, MetafieldAbility::MutateOwner, $owner);
             $ownerAssignments = $this->assignmentCatalog->activeForOwner($ownerType, $owner);
             $assignments = $ownerAssignments->filter(
@@ -311,7 +314,7 @@ final class MetafieldValues
             if (! $metafield instanceof Metafield) {
                 throw new RuntimeException("Metafield sync did not return a persisted row for [{$handle}].");
             }
-            $this->domainEvents->dispatch(new MetafieldSet($metafield->id, $metafield->metafieldable_type, $metafield->metafieldable_id, $metafield->definition_id, $metafield->revision), $metafield->getConnection());
+            $this->domainEvents->dispatch(new MetafieldSet($metafield->id, $this->ownerRegistry->resolveOwnerType($owner), $metafield->metafieldable_id, $metafield->definition_id, $metafield->revision), $metafield->getConnection());
 
             return $metafield;
         });

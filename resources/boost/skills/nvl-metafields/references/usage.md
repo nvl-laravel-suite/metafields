@@ -20,7 +20,8 @@ Configure before use. `MetafieldOwnerRegistry::register($type,$model,$label,$sec
 provides code-owned composition registration when needed. Do not register the same
 model under competing aliases. Model class references/shared aliases must retain
 host-authored morph identity and exact keys; registration is capability, not policy.
-A planned owner declaration is not live writable storage. Reference targets include
+A planned owner declaration is not live writable storage: it accepts definitions,
+but value `set`, `sync` and `delete` throw `InvalidMetafieldMutationException`. Reference targets include
 registered owner models plus explicit `reference_models` aliases.
 
 ## Capability Gates and owner/reference policy
