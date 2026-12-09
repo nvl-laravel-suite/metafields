@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Nvl\Metafields\Models;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,16 +14,9 @@ use Illuminate\Support\Carbon;
 use Nvl\Metafields\Database\Factories\MetafieldDefinitionFactory;
 use Nvl\Metafields\Definitions\Tables\MetafieldsTables;
 use Nvl\Metafields\Enums\MetafieldTypeEnum;
-use Nvl\Metafields\Ownership\MetafieldGraphOwnership;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
 use Nvl\Metafields\Support\MetafieldReferenceModelRegistry;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipModelPersistence;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 use Nvl\Translatable\Contracts\TranslatableModel;
 use Nvl\Translatable\Enums\TranslationMutationPolicy;
 use Nvl\Translatable\RelatedTranslationDefinition;
@@ -35,9 +27,7 @@ use Nvl\Translatable\Translatable;
  *
  * Defines the structure and type of metafields available in the system.
  *
- * @property string|null $owner_scope_key Canonical technical partition when adopted
  * @property string $id UUID primary key
- * @property string|null $ownership_key Mixed catalog partition identity
  * @property string $namespace Namespace for grouping
  * @property string $key Specific key identifier
  * @property string $handle Unique namespace.key combination
@@ -55,46 +45,17 @@ use Nvl\Translatable\Translatable;
  * @property string|null $active_handle Unique handle for an active definition
  * @property Carbon|null $archived_at Archive timestamp
  * @property Carbon|null $deleted_at Soft-delete timestamp
- * @property string|null $catalog_import_key Tenant-local import idempotency UUID
- * @property string|null $catalog_source_id Immutable platform source UUID
- * @property int|null $catalog_source_revision Immutable source revision
- * @property string|null $catalog_source_hash Immutable source snapshot hash
- * @property string|null $catalog_import_request_hash Immutable idempotency request hash
  *
  * @api
  */
-class MetafieldDefinition extends Model implements Ownable, TranslatableModel
+class MetafieldDefinition extends Model implements TranslatableModel
 {
     /** @use HasFactory<MetafieldDefinitionFactory> */
     use HasFactory;
 
-    use HasOwnership { save as private saveOwned; }
     use HasUuids;
     use SoftDeletes;
     use Translatable;
-
-    /**
-     * Keep graph validation inside the canonical persistence lease, including quiet writes.
-     *
-     * @param  array<string,mixed>  $options
-     */
-    public function save(array $options = []): bool
-    {
-        return Container::getInstance()->make(OwnershipModelPersistence::class)->save($this, function () use ($options): bool {
-            $guard = Container::getInstance()->make(MetafieldGraphOwnership::class);
-            $guard->assertWrite($this);
-            $saved = parent::save($options);
-            $guard->assertWrite($this);
-
-            return $saved;
-        });
-    }
-
-    /** Opt in to separately granted central schemas only in an owned subclass. */
-    public static function allowsCentralCatalog(): bool
-    {
-        return false;
-    }
 
     public const string TABLE = MetafieldsTables::Definitions;
 
@@ -147,7 +108,6 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
                 'properties',
             ],
             mutationPolicy: TranslationMutationPolicy::OwningServiceOnly,
-            ownershipResource: MetafieldOwnership::declared() ? 'metafields.definitions' : null,
         );
     }
 
@@ -168,7 +128,6 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
             'default_referenced_id' => 'string',
             'display_order' => 'integer',
             'revision' => 'integer',
-            'catalog_source_revision' => 'integer',
             'archived_at' => 'datetime',
         ];
     }
@@ -215,21 +174,16 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
 
     public function hasDefaultValue(?string $locale = null): bool
     {
-        $this->assertLoadedTranslationOwnership();
-
         return $this->storedDefault($locale)['present'];
     }
 
     public function getDefaultValue(?string $locale = null): mixed
     {
-        $this->assertLoadedTranslationOwnership();
-
         return $this->castDefault($this->storedDefault($locale));
     }
 
     public function getSerializableDefaultValue(?string $locale = null): mixed
     {
-        $this->assertLoadedTranslationOwnership();
         $default = $this->storedDefault($locale);
         if (! $default['present']) {
             return null;
@@ -290,7 +244,6 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
      */
     public function displayTitle(?string $locale = null): string
     {
-        $this->assertLoadedTranslationOwnership();
         $title = $this->translated('title', $locale);
 
         return is_string($title) && $title !== '' ? $title : $this->handle;
@@ -301,7 +254,6 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
      */
     public function displayDescription(?string $locale = null): ?string
     {
-        $this->assertLoadedTranslationOwnership();
         $description = $this->translated('description', $locale);
 
         return is_string($description) ? $description : null;
@@ -312,7 +264,6 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
      */
     public function displayHint(?string $locale = null): ?string
     {
-        $this->assertLoadedTranslationOwnership();
         $hint = $this->translated('hint', $locale);
 
         return is_string($hint) ? $hint : null;
@@ -391,35 +342,13 @@ class MetafieldDefinition extends Model implements Ownable, TranslatableModel
             return null;
         }
 
-        $reference = MetafieldReferenceModelRegistry::findReferencedRecord(
+        return MetafieldReferenceModelRegistry::findReferencedRecord(
             $this->referenced_model_type,
             $this->default_referenced_id,
         );
-        if ($reference instanceof Model && MetafieldOwnership::declared()) {
-            Container::getInstance()->make(OwnershipBoundary::class)->assertRecord($reference, MetafieldOwnership::resource($reference));
-        }
-
-        return $reference;
-    }
-
-    /** Reject mismatched loaded localized definition rows. */
-    private function assertLoadedTranslationOwnership(): void
-    {
-        Container::getInstance()->make(OwnershipBoundary::class)->assertRecord($this, 'metafields.definitions');
-        if (! $this->relationLoaded('translations') || ! MetafieldOwnership::declared()) {
-            return;
-        }
-        Container::getInstance()->make(MetafieldGraphOwnership::class)
-            ->assertLoadedTranslations($this->translations, 'metafields.definition-translations', 'metafield_definition_id');
-        foreach ($this->translations as $translation) {
-            if ($translation->getAttribute('metafield_definition_id') !== $this->id) {
-                throw new OwnershipViolation('Loaded definition locales require their canonical parent.');
-            }
-        }
     }
 
     /**
-     * Resolve the configured package storage table.
      * Resolve Laravel bindings through the exact configured root.
      *
      * @param  mixed  $value

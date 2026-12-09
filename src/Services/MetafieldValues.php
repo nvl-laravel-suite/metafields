@@ -35,7 +35,6 @@ use Nvl\Metafields\Support\MetafieldValidationRuleCompiler;
 use Nvl\Metafields\Support\ModelIdentifier;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use Nvl\Translatable\Enums\TranslationSyncMode;
 use PDO;
 use RuntimeException;
@@ -358,7 +357,7 @@ final class MetafieldValues
         if ($owner->getConnection() !== $connection
             || MetafieldModelRegistry::newInstance()->getConnection() !== $connection
             || (new MetafieldTranslation)->getConnection() !== $connection) {
-            throw new OwnershipViolation('Metafield lifecycle cleanup requires the same actual owner/value/definition/locale connection.');
+            throw new MetafieldIntegrityException('Metafield lifecycle cleanup requires the same actual owner/value/definition/locale connection.');
         }
 
         $event = null;
@@ -366,7 +365,7 @@ final class MetafieldValues
             $assertSource = function () use ($connection, $pdo, $hostTransactionLevel, &$owner): void {
                 $this->assertPurgeSource($connection, $pdo, $hostTransactionLevel + 1);
                 if ($owner->getConnection() !== $connection) {
-                    throw new OwnershipViolation('The Metafield deletion owner source changed.');
+                    throw new MetafieldIntegrityException('The Metafield deletion owner source changed.');
                 }
             };
             $assertSource();
@@ -411,7 +410,7 @@ final class MetafieldValues
                     $this->recordWriter->purge($record, function (Model $model) use ($assertSource, $connection): void {
                         $assertSource();
                         if ($model->getConnection() !== $connection) {
-                            throw new OwnershipViolation('The Metafield deletion record source changed.');
+                            throw new MetafieldIntegrityException('The Metafield deletion record source changed.');
                         }
                     });
                     $assertSource();
@@ -430,7 +429,7 @@ final class MetafieldValues
         }, MetafieldConfiguration::positiveInteger('nvl-metafields.transactions.attempts', 3));
         $this->assertPurgeSource($connection, $pdo, $hostTransactionLevel);
         if ($connection->transactionLevel() !== $hostTransactionLevel) {
-            throw new OwnershipViolation('The Metafield deletion transaction boundary changed.');
+            throw new MetafieldIntegrityException('The Metafield deletion transaction boundary changed.');
         }
         if ($event instanceof MetafieldsSynced) {
             $this->domainEvents->dispatch($event, $connection);
@@ -445,7 +444,7 @@ final class MetafieldValues
     private function assertPurgeSource(Connection $connection, PDO $pdo, int $transactionLevel): void
     {
         if ($connection->getRawPdo() !== $pdo || $connection->transactionLevel() < $transactionLevel || ! $pdo->inTransaction()) {
-            throw new OwnershipViolation('The Metafield deletion source changed.');
+            throw new MetafieldIntegrityException('The Metafield deletion source changed.');
         }
     }
 

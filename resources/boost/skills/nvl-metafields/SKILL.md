@@ -29,7 +29,7 @@ The host owns requests, controllers, application Actions/DTOs, resources and UI.
 Declare `nvl-metafields.owners` stable aliases with native models, supported types
 and sections. Additional reference aliases live in `reference_models`; registration
 retains Laravel's host morph identity and exact keys. It never grants foreign
-model/Ownership access or changes the morph map.
+model access or changes the morph map.
 
 Every native service takes a persisted Eloquent Authenticatable or explicit
 `SystemActor::Background` and checks its `metafields.*` capability Gate. Both deny
@@ -39,7 +39,6 @@ without host grants. Actor facts reload canonically; null is not background auth
 Writes require `MetafieldAbility::MutateOwner` under lock; clears also require `MetafieldAbility::DeleteOwnerValue` with
 the definition. References use `MetafieldReferenceAuthorization`. Nonempty batch
 reads need `MetafieldBatchAuthorization` with SQL visibility and loaded-fact checks.
-Catalog grants/revocations retain independent `MetafieldCatalogAccess` authority.
 
 ## Input, locale and revision rules
 
@@ -67,10 +66,9 @@ substitute for authorized reader/service operations.
 ## Models, transactions and checks
 
 Choose `nvl-metafields.models.definition` before boot with a native concrete subclass.
-Preserve UUID, required casts, revision/default/handle hooks, relations, ownership
+Preserve UUID, required casts, revision/default/handle hooks, relations
 and package-configured storage. Values, translations, grants and assignments remain
-fixed models; custom columns use host migrations. Native Ownership is optional
-for unowned hosts and requires reviewed adoption for declared owned storage.
+fixed models; custom columns use host migrations.
 
 Services own source transactions, owner/definition locks and outer-commit events.
 Permanent owner deletion is an explicit host lifecycle. Grant `metafields.purge`

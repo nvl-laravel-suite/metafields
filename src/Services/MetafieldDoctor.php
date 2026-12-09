@@ -20,7 +20,6 @@ use Nvl\Metafields\Support\MetafieldOwnerRegistry;
 use Nvl\Metafields\Support\MetafieldReferenceModelRegistry;
 use Nvl\Metafields\Support\ModelIdentifier;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipException;
 
 /**
  * Read-only package installation diagnostics.
@@ -119,8 +118,8 @@ final readonly class MetafieldDoctor
             });
             $check['passed'] = $unresolved === 0;
             $check['message'] = 'Sampled '.$sampleCount.' visible value references'.($partial ? ' (more rows remain)' : '').'; '.$unresolved.' unresolved owner references within host scopes. Scoped-out or unregistered records are not proven deleted.';
-        } catch (OwnershipException|QueryException) {
-            $check['message'] = 'Owner-reference sampling skipped in the current admitted scope or source; no global orphan result is asserted.';
+        } catch (QueryException) {
+            $check['message'] = 'Owner-reference sampling skipped in the current scope or source; no global orphan result is asserted.';
         }
 
         return $check;

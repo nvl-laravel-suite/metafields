@@ -14,6 +14,7 @@ use Nvl\Metafields\Contracts\MetafieldDiagnosticAccess;
 use Nvl\Metafields\Enums\MetafieldAbility;
 use Nvl\Metafields\Events\MetafieldsSynced;
 use Nvl\Metafields\Exceptions\InvalidMetafieldMutationException;
+use Nvl\Metafields\Exceptions\MetafieldIntegrityException;
 use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Models\MetafieldDefinition;
 use Nvl\Metafields\Models\MetafieldTranslation;
@@ -24,7 +25,6 @@ use Nvl\Metafields\Tests\CommittedMetafieldsTestCase;
 use Nvl\Metafields\Tests\Fixtures\BatchSoftDeletingMetafieldOwner;
 use Nvl\Metafields\Tests\Fixtures\TestMetafieldOwner;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 uses(CommittedMetafieldsTestCase::class);
 
@@ -135,7 +135,7 @@ it('rejects an owner connection alias even when it borrows the same PDO', functi
     DB::connection('metafields_alias')->setPdo($source->getPdo());
     $owner->setConnection('metafields_alias');
     try {
-        expect(fn () => $source->transaction(fn () => app(MetafieldValues::class)->purgeBeforeOwnerDeletion($owner, SystemActor::Background)))->toThrow(OwnershipViolation::class)
+        expect(fn () => $source->transaction(fn () => app(MetafieldValues::class)->purgeBeforeOwnerDeletion($owner, SystemActor::Background)))->toThrow(MetafieldIntegrityException::class)
             ->and(Metafield::query()->count())->toBe(1);
     } finally {
         DB::purge('metafields_alias');
@@ -321,7 +321,7 @@ it('fences the captured purge source after every opaque authorization before iss
 
     try {
         expect(fn () => $source->transaction(fn () => app(MetafieldValues::class)->purgeBeforeOwnerDeletion($owner, SystemActor::Background)))
-            ->toThrow(OwnershipViolation::class);
+            ->toThrow(MetafieldIntegrityException::class);
     } finally {
         $source->setPdo($pdo);
         if ($pdo->inTransaction()) {
@@ -379,7 +379,7 @@ it('fences lifecycle delete SQL after opaque model deleting listeners', function
     Event::fake([MetafieldsSynced::class]);
     try {
         expect(fn () => $source->transaction(fn () => app(MetafieldValues::class)->purgeBeforeOwnerDeletion($owner, SystemActor::Background)))
-            ->toThrow(OwnershipViolation::class);
+            ->toThrow(MetafieldIntegrityException::class);
     } finally {
         $source->setPdo($pdo);
         if ($pdo->inTransaction()) {
@@ -410,7 +410,7 @@ it('rejects a disconnected lifecycle source without reconnecting or ending the h
 
     try {
         expect(fn () => $source->transaction(fn () => app(MetafieldValues::class)->purgeBeforeOwnerDeletion($owner, SystemActor::Background)))
-            ->toThrow(OwnershipViolation::class);
+            ->toThrow(MetafieldIntegrityException::class);
         expect($source->getRawPdo())->toBeNull()->and($pdo->inTransaction())->toBeTrue();
     } finally {
         $source->setPdo($pdo);
@@ -437,7 +437,7 @@ it('rechecks the host source after the nested transaction completion callback', 
 
     try {
         expect(fn () => $source->transaction(fn () => app(MetafieldValues::class)->purgeBeforeOwnerDeletion($owner, SystemActor::Background)))
-            ->toThrow(OwnershipViolation::class);
+            ->toThrow(MetafieldIntegrityException::class);
         expect($pdo->inTransaction())->toBeTrue();
         $source->transaction(static fn (): null => null);
         Event::assertNotDispatched(MetafieldsSynced::class);

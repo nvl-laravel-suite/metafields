@@ -8,8 +8,7 @@
                 "authorization.reference_ability",
                 "migrations.enabled",
                 "models.definition",
-                "owners",
-                "ownership.owner_resources"
+                "owners"
             ],
             "advanced": [
                 "limits.maximum_json_bytes",

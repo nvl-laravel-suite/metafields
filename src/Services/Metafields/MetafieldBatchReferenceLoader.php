@@ -12,13 +12,10 @@ use Nvl\Metafields\Enums\MetafieldTypeEnum;
 use Nvl\Metafields\Exceptions\MetafieldBatchReadException;
 use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Models\MetafieldDefinition;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Support\MetafieldOwnerPredicate;
 use Nvl\Metafields\Support\MetafieldReferenceModelRegistry;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
  * Canonical bounded reference facts retain host scopes and target SQL visibility.
@@ -30,7 +27,6 @@ final readonly class MetafieldBatchReferenceLoader
     /** Retain scoped boundary and query-free policy dependencies. */
     public function __construct(
         private MetafieldBatchAuthorization $policy,
-        private OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -60,13 +56,10 @@ final readonly class MetafieldBatchReferenceLoader
             $class = $registry[$alias] ?? throw new MetafieldBatchReadException('A batch reference target is not registered.');
             $prototype = new $class;
             if ($prototype->getConnection() !== (new Metafield)->getConnection()) {
-                throw new OwnershipViolation('Metafield reference targets must use the canonical package connection.');
+                throw new MetafieldBatchReadException('Metafield reference targets must use the canonical package connection.');
             }
             $query = $prototype->newQuery()->withoutEagerLoads();
             MetafieldOwnerPredicate::identifiers($query, $prototype->getQualifiedKeyName(), array_map(strval(...), array_keys($ids)));
-            if (MetafieldOwnership::active()) {
-                $this->boundary->query($query, MetafieldOwnership::resource($prototype));
-            }
             $query->where(fn (Builder $nested) => $this->policy->scopeReferenceTargets($actor, $nested, $alias, $owners));
             foreach ($query->get() as $target) {
                 $key = $target->getKey();

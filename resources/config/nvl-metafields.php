@@ -6,7 +6,6 @@ use Nvl\Metafields\Models\MetafieldDefinition;
 /** Common published defaults; advanced defaults remain in the package configuration. */
 return [
     'models' => ['definition' => MetafieldDefinition::class],
-    'ownership' => ['owner_resources' => []],
     'migrations' => ['enabled' => true],
     /*
     |--------------------------------------------------------------------------

@@ -9,7 +9,6 @@ use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
 use LogicException;
 use Nvl\Metafields\Adoption\LegacyMetafieldGraph;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionInput;
 use Nvl\Metafields\Services\Metafields\MetafieldReferenceRecordResolver;
 use Nvl\Metafields\Support\MetafieldOwnerRegistry;
@@ -87,8 +86,8 @@ final readonly class LegacyMetafieldImporter
     private function admit(Authenticatable|SystemActor $actor, string $locale, bool $committed = false): void
     {
         $this->actors->authorize($actor, 'import');
-        if (MetafieldOwnership::declared() || ($committed && MetafieldModelRegistry::newInstance()->getConnection()->transactionLevel() !== 0)) {
-            throw new LogicException('Metafield adoption requires standalone storage and a committed target before switching to native Ownership or production use.');
+        if ($committed && MetafieldModelRegistry::newInstance()->getConnection()->transactionLevel() !== 0) {
+            throw new LogicException('Metafield adoption requires standalone storage and a committed target before production use.');
         }
         if (! in_array(MetafieldModelRegistry::newInstance()->getConnection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
             throw new LogicException('Legacy Metafield history requires partial indexes on PostgreSQL or SQLite.');

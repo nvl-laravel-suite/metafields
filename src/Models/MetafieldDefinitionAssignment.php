@@ -13,13 +13,9 @@ use Nvl\Metafields\Database\Factories\MetafieldDefinitionAssignmentFactory;
 use Nvl\Metafields\Definitions\Tables\MetafieldsTables;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * @property string $id
- * @property string|null $owner_scope_key Canonical technical partition when adopted
- * @property string|null $ownership_key Canonical definition partition identity
  * @property string $definition_id
  * @property string $owner_type
  * @property string|null $section
@@ -32,12 +28,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @api
  */
-class MetafieldDefinitionAssignment extends Model implements Ownable
+class MetafieldDefinitionAssignment extends Model
 {
     /** @use HasFactory<MetafieldDefinitionAssignmentFactory> */
     use HasFactory;
 
-    use HasOwnership;
     use HasUuids;
     use SoftDeletes;
 

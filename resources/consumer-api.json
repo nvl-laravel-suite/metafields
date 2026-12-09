@@ -52,16 +52,6 @@
             "properties": [],
             "constants": []
         },
-        "Nvl\\Metafields\\Contracts\\MetafieldCatalogAccess": {
-            "kind": "interface",
-            "file": "src/Contracts/MetafieldCatalogAccess.php",
-            "methods": [
-                "assertCanGrant",
-                "assertCanRevoke"
-            ],
-            "properties": [],
-            "constants": []
-        },
         "Nvl\\Metafields\\Contracts\\MetafieldDiagnosticAccess": {
             "kind": "interface",
             "file": "src/Contracts/MetafieldDiagnosticAccess.php",
@@ -231,31 +221,11 @@
                 "Url"
             ]
         },
-        "Nvl\\Metafields\\Events\\MetafieldDefinitionCatalogGrantAudited": {
-            "kind": "class",
-            "file": "src/Events/MetafieldDefinitionCatalogGrantAudited.php",
-            "methods": [
-                "__construct",
-                "ownershipJobEnvelope",
-                "schemaVersion"
-            ],
-            "properties": [
-                "definitionId",
-                "grantId",
-                "grantRevision",
-                "operation",
-                "ownerScopeKey",
-                "schemaVersion",
-                "sourceRevision"
-            ],
-            "constants": []
-        },
         "Nvl\\Metafields\\Events\\MetafieldSet": {
             "kind": "class",
             "file": "src/Events/MetafieldSet.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -273,7 +243,6 @@
             "file": "src/Events/MetafieldsSynced.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -336,7 +305,6 @@
             "methods": [
                 "definition",
                 "delete",
-                "fresh",
                 "getAllTranslations",
                 "getAvailableLocales",
                 "getConnectionName",
@@ -349,13 +317,8 @@
                 "hasTranslation",
                 "isTranslatableAttribute",
                 "metafieldable",
-                "newQueryForRestoration",
                 "orderByTranslated",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
                 "resolveTranslation",
-                "save",
                 "scopeOrderByTranslated",
                 "scopeWhereTranslated",
                 "scopeWhereTranslationNotNull",
@@ -384,7 +347,6 @@
                 "metafieldable",
                 "metafieldable_id",
                 "metafieldable_type",
-                "owner_scope_key",
                 "referenced_id",
                 "revision",
                 "translations",
@@ -399,14 +361,11 @@
             "kind": "class",
             "file": "src/Models/MetafieldDefinition.php",
             "methods": [
-                "allowsCentralCatalog",
                 "assignments",
                 "clearDefaultValue",
-                "delete",
                 "displayDescription",
                 "displayHint",
                 "displayTitle",
-                "fresh",
                 "generateHandle",
                 "getAllTranslations",
                 "getAvailableLocales",
@@ -422,15 +381,10 @@
                 "hasTranslation",
                 "isTranslatableAttribute",
                 "metafields",
-                "newQueryForRestoration",
                 "orderByTranslated",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
                 "resolveRouteBinding",
                 "resolveSoftDeletableRouteBinding",
                 "resolveTranslation",
-                "save",
                 "scopeActive",
                 "scopeInNamespace",
                 "scopeOrderByTranslated",
@@ -457,11 +411,6 @@
             "properties": [
                 "active_handle",
                 "archived_at",
-                "catalog_import_key",
-                "catalog_import_request_hash",
-                "catalog_source_hash",
-                "catalog_source_id",
-                "catalog_source_revision",
                 "default_referenced_id",
                 "default_value",
                 "deleted_at",
@@ -474,8 +423,6 @@
                 "json_property_schema",
                 "key",
                 "namespace",
-                "owner_scope_key",
-                "ownership_key",
                 "referenced_model_type",
                 "revision",
                 "translations",
@@ -491,15 +438,8 @@
             "file": "src/Models/MetafieldDefinitionAssignment.php",
             "methods": [
                 "definition",
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "getTable"
             ],
             "properties": [
                 "definition",
@@ -508,10 +448,8 @@
                 "id",
                 "is_active",
                 "is_required",
-                "owner_scope_key",
                 "owner_scopes",
                 "owner_type",
-                "ownership_key",
                 "section",
                 "ui_config"
             ],
@@ -524,15 +462,8 @@
             "file": "src/Models/MetafieldDefinitionTranslation.php",
             "methods": [
                 "definition",
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "getTable"
             ],
             "properties": [
                 "default_value",
@@ -542,8 +473,6 @@
                 "id",
                 "locale",
                 "metafield_definition_id",
-                "owner_scope_key",
-                "ownership_key",
                 "properties",
                 "title"
             ],
@@ -556,15 +485,9 @@
             "file": "src/Models/MetafieldTranslation.php",
             "methods": [
                 "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "metafield",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "metafield"
             ],
             "properties": [
                 "id",
@@ -576,17 +499,6 @@
             "constants": [
                 "TABLE"
             ]
-        },
-        "Nvl\\Metafields\\Ownership\\MetafieldOwnerCatalog": {
-            "kind": "class",
-            "file": "src/Ownership/MetafieldOwnerCatalog.php",
-            "methods": [
-                "__construct",
-                "grant",
-                "revoke"
-            ],
-            "properties": [],
-            "constants": []
         },
         "Nvl\\Metafields\\Services\\LegacyMetafieldImporter": {
             "kind": "class",
@@ -608,9 +520,6 @@
                 "archive",
                 "create",
                 "delete",
-                "grant",
-                "import",
-                "revoke",
                 "update"
             ],
             "properties": [],

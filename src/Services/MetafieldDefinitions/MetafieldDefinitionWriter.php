@@ -7,7 +7,6 @@ namespace Nvl\Metafields\Services\MetafieldDefinitions;
 use Nvl\Metafields\Enums\MetafieldTypeEnum;
 use Nvl\Metafields\Models\MetafieldDefinition;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 use Nvl\Translatable\Services\RelatedTranslationStore;
 
 /**
@@ -26,7 +25,6 @@ final readonly class MetafieldDefinitionWriter
      */
     public function __construct(
         private RelatedTranslationStore $translations,
-        private OwnershipWriter $ownershipWriter,
     ) {}
 
     /**
@@ -36,25 +34,9 @@ final readonly class MetafieldDefinitionWriter
      */
     public function create(array $data): MetafieldDefinition
     {
-        return $this->createImported($data, []);
-    }
-
-    /**
-     * Create a definition with server-owned immutable provenance attributes.
-     *
-     * @param  array<string, bool|int|string|null>  $provenance
-     * @param  DefinitionMutation  $data
-     */
-    public function createImported(array $data, array $provenance): MetafieldDefinition
-    {
-        $definition = $this->ownershipWriter->create(MetafieldModelRegistry::modelClass(), function (array $ownership) use ($data, $provenance): MetafieldDefinition {
-            $definition = MetafieldModelRegistry::newInstance($this->payload($data, true));
-            $definition->forceFill([...$provenance, ...$ownership]);
-            $this->syncDefaultValue($definition, $data);
-            $definition->save();
-
-            return $definition;
-        });
+        $definition = MetafieldModelRegistry::newInstance($this->payload($data, true));
+        $this->syncDefaultValue($definition, $data);
+        $definition->save();
         $this->syncTranslations($definition, $data);
 
         return $definition->refresh();

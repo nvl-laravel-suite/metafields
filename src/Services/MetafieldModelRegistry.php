@@ -7,11 +7,11 @@ namespace Nvl\Metafields\Services;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Builder;
+use InvalidArgumentException;
 use Nvl\Metafields\Models\MetafieldDefinition;
-use Nvl\Support\Models\ConfiguredModelRegistration;
+use Nvl\Support\Models\ConfiguredModelResolver;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
-use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
+use ReflectionMethod;
 
 /**
  * Resolves the one configured MetafieldDefinition extension through the shared native model identity.
@@ -20,27 +20,16 @@ use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
  */
 final class MetafieldModelRegistry
 {
-    /** @var ConfiguredModelRegistration<MetafieldDefinition> */
-    private readonly ConfiguredModelRegistration $registration;
+    /** @var class-string<MetafieldDefinition>|null */
+    private ?string $definition = null;
+
+    private bool $validated = false;
 
     /** Retain deployment configuration and the shared identity registry. */
     public function __construct(
-        Repository $configuration,
-        OwnerRegistry $identities,
-    ) {
-        $this->registration = new ConfiguredModelRegistration(
-            $configuration,
-            $identities,
-            'nvl-metafields.models.definition',
-            MetafieldDefinition::class,
-            'metafields.definitions',
-            static function (string $class): void {
-                if (! in_array($class::ownershipDefinition()->strategy, ['unscoped', 'column', 'pivot'], true)) {
-                    throw new OwnershipConfigurationInvalid('MetafieldDefinition roots require a native column or concrete primary pivot.');
-                }
-            },
-        );
-    }
+        private readonly Repository $configuration,
+        private readonly OwnerRegistry $identities,
+    ) {}
 
     /**
      * Resolve and freeze the concrete MetafieldDefinition class before resource compilation.
@@ -51,7 +40,17 @@ final class MetafieldModelRegistry
      */
     public function prepare(): string
     {
-        return $this->registration->prepare();
+        if ($this->definition !== null) {
+            return $this->definition;
+        }
+        $configured = $this->configuration->get('nvl-metafields.models.definition', MetafieldDefinition::class);
+        if (! is_string($configured)) {
+            throw new InvalidArgumentException('MetafieldDefinition model configuration must name a concrete MetafieldDefinition subclass.');
+        }
+        $class = (new ConfiguredModelResolver)->resolve($configured, MetafieldDefinition::class);
+        $this->identities->registerReplacement('metafields.definitions', MetafieldDefinition::class, $class);
+
+        return $this->definition = $class;
     }
 
     /** Validate native capabilities after Laravel installs Eloquent's dispatcher.
@@ -59,7 +58,13 @@ final class MetafieldModelRegistry
      */
     public function definitionClass(): string
     {
-        return $this->registration->modelClass();
+        $class = $this->prepare();
+        if (! $this->validated) {
+            $this->assertCapabilities(new $class, new MetafieldDefinition);
+            $this->validated = true;
+        }
+
+        return $class;
     }
 
     /**
@@ -89,7 +94,7 @@ final class MetafieldModelRegistry
     }
 
     /**
-     * Persist a package-authored attribute map under the exact source assignment.
+     * Persist a package-authored attribute map.
      *
      * @internal
      *
@@ -97,12 +102,10 @@ final class MetafieldModelRegistry
      */
     public static function create(array $attributes): MetafieldDefinition
     {
-        return app(OwnershipWriter::class)->create(self::modelClass(), static function (array $ownership) use ($attributes): MetafieldDefinition {
-            $model = self::newInstance();
-            $model->forceFill([...$attributes, ...$ownership])->save();
+        $model = self::newInstance();
+        $model->forceFill($attributes)->save();
 
-            return $model;
-        });
+        return $model;
     }
 
     /**
@@ -115,5 +118,24 @@ final class MetafieldModelRegistry
     public static function query(): Builder
     {
         return self::newInstance()->newQuery();
+    }
+
+    /** Validate required casts, canonical query hooks, and native UUID identity. */
+    private function assertCapabilities(MetafieldDefinition $configured, MetafieldDefinition $base): void
+    {
+        foreach ($base->getCasts() as $attribute => $cast) {
+            if (($configured->getCasts()[$attribute] ?? null) !== $cast) {
+                throw new InvalidArgumentException('Configured models must retain required package casts.');
+            }
+        }
+        foreach (['save', 'delete', 'increment', 'decrement', 'incrementQuietly', 'decrementQuietly', 'incrementOrDecrement', 'incrementEach', 'decrementEach', 'incrementEachQuietly', 'decrementEachQuietly', 'incrementOrDecrementEach', 'newQueryForRestoration', 'newQuery', 'newModelQuery', 'registerGlobalScopes', 'newEloquentBuilder', 'newInstance', 'newFromBuilder', 'getConnection'] as $method) {
+            if ((new ReflectionMethod($configured, $method))->getDeclaringClass()->getName()
+                !== (new ReflectionMethod($base, $method))->getDeclaringClass()->getName()) {
+                throw new InvalidArgumentException('Configured models must retain canonical query and persistence hooks.');
+            }
+        }
+        if ($configured->getKeyName() !== $base->getKeyName() || $configured->getKeyType() !== 'string' || $configured->getIncrementing()) {
+            throw new InvalidArgumentException('Configured models must retain native UUID identity.');
+        }
     }
 }

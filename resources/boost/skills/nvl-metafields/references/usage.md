@@ -57,8 +57,7 @@ custom MetafieldAuthorization that also implements the batch contract; otherwise
 nonempty batches fail closed. Methods authorize loaded owners/definitions/references
 and constrain assignments, values, reference-target and correlated-host SQL.
 They must not run per-owner queries. Imperative authorization does not replace SQL
-visibility before ranking/filtering. Bind `MetafieldCatalogAccess` separately for
-grant/revoke recipient authority; its shipped default denies.
+visibility before ranking/filtering.
 
 ## Define a typed field
 

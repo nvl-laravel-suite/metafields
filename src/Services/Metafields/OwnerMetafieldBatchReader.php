@@ -16,7 +16,6 @@ use Nvl\Metafields\Models\MetafieldDefinition;
 use Nvl\Metafields\Models\MetafieldDefinitionAssignment;
 use Nvl\Metafields\Models\MetafieldDefinitionTranslation;
 use Nvl\Metafields\Models\MetafieldTranslation;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Relations\ExactOwnerTextColumn;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
 use Nvl\Metafields\Support\MetafieldOwnerPredicate;
@@ -27,8 +26,6 @@ use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Owners\OwnerBatch;
 use Nvl\Support\Owners\OwnerIdentity;
 use Nvl\Support\Owners\OwnerResultMap;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
  * Grouped owner admission and bounded SQL-visible assigned field projection.
@@ -42,7 +39,6 @@ final readonly class OwnerMetafieldBatchReader
         private MetafieldOwnerRegistry $registry,
         private MetafieldBatchAuthorization $policy,
         private MetafieldBatchReferenceLoader $references,
-        private OwnershipBoundary $boundary,
         private LocaleCatalog $locales,
     ) {}
 
@@ -159,7 +155,7 @@ final readonly class OwnerMetafieldBatchReader
             $prototype = new ($owner::class);
             if ($owner->getConnection() !== (new Metafield)->getConnection() || $prototype->getConnection() !== $owner->getConnection()
                 || $prototype->getTable() !== $owner->getTable()) {
-                throw new OwnershipViolation('Metafield owners must retain their canonical table and package connection.');
+                throw new MetafieldBatchReadException('Metafield owners must retain their canonical table and package connection.');
             }
             $groups[$owner::class][] = $input->identities()[$index]->id;
         }
@@ -168,9 +164,6 @@ final readonly class OwnerMetafieldBatchReader
             $prototype = new $class;
             $query = $prototype->newQuery()->withoutEagerLoads();
             MetafieldOwnerPredicate::identifiers($query, $prototype->getQualifiedKeyName(), $ids);
-            if (MetafieldOwnership::active()) {
-                $this->boundary->query($query, MetafieldOwnership::resource($prototype));
-            }
             foreach ($query->get() as $owner) {
                 $identity = OwnerIdentity::fromModel($owner);
                 $loaded[$identity->type][$identity->id] = $owner;
@@ -179,7 +172,7 @@ final readonly class OwnerMetafieldBatchReader
         $canonical = [];
         foreach ($input->identities() as $identity) {
             $canonical[] = $loaded[$identity->type][$identity->id]
-                ?? throw new OwnershipViolation('A Metafield batch owner is absent, deleted or outside the active host scope.');
+                ?? throw new MetafieldBatchReadException('A Metafield batch owner is absent, deleted or outside the active host scope.');
         }
 
         return OwnerBatch::fromModels($canonical);

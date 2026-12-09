@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Nvl\Metafields\Database\Factories;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
-/** Checks native fixture identities against the declared ownership graph. @internal */
+/** Checks native fixture identities against the configured connection. @internal */
 final class FactoryGuard
 {
     public static function identifier(mixed $key): int|string
@@ -30,9 +27,6 @@ final class FactoryGuard
             || $parent->getRawOriginal($parent->getKeyName()) !== $key
             || $parent->getConnection() !== $child->getConnection()) {
             throw new InvalidArgumentException('Factory parents require an unchanged persisted identity on the fixture connection.');
-        }
-        if (MetafieldOwnership::active()) {
-            Container::getInstance()->make(OwnershipBoundary::class)->assertRecord($parent, MetafieldOwnership::resource($parent));
         }
     }
 
@@ -58,13 +52,6 @@ final class FactoryGuard
         }
 
         return $owner;
-    }
-
-    public static function root(Model $model, string $resource): void
-    {
-        if (MetafieldOwnership::active()) {
-            $model->forceFill(Container::getInstance()->make(OwnershipBoundary::class)->attributes($resource));
-        }
     }
 
     public static function inherit(Model $model, Model $parent, bool $withOwnershipKey = false): void

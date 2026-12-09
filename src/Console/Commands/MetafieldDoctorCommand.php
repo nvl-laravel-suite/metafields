@@ -18,7 +18,7 @@ final class MetafieldDoctorCommand extends Command
 
     protected $description = 'Inspect Metafields schema, registries, authorization and bounded owner references';
 
-    protected $help = 'Owner-reference sampling requires an explicit MetafieldDiagnosticAccess read grant for SystemActor::Background and current Ownership admission where applicable. The default policy skips inspection. At most 100 value references are inspected, with one extra row detecting partial coverage. Host scopes remain authoritative; unresolved references are not proven global orphans.';
+    protected $help = 'Owner-reference sampling requires an explicit MetafieldDiagnosticAccess read grant for SystemActor::Background. The default policy skips inspection. At most 100 value references are inspected, with one extra row detecting partial coverage. Host scopes remain authoritative; unresolved references are not proven global orphans.';
 
     public function handle(MetafieldDoctor $doctor): int
     {

@@ -8,7 +8,6 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Connection;
 use InvalidArgumentException;
 use LogicException;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Services\LegacyMetafieldImporter;
 use Nvl\Metafields\Services\MetafieldActorPolicy;
 use Nvl\Support\Adoption\AdoptionAdapter;
@@ -173,9 +172,6 @@ final class LegacyMetafieldAdoptionAdapter extends AdoptionAdapter
      */
     private function admit(): void
     {
-        if (MetafieldOwnership::declared()) {
-            throw new LogicException('Metafield adoption requires standalone storage before switching to native Ownership or production use.');
-        }
         if (! in_array($this->graph->target()->getDriverName(), ['pgsql', 'sqlite'], true)) {
             throw new LogicException('Legacy Metafield history requires partial indexes on PostgreSQL or SQLite.');
         }

@@ -12,10 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Nvl\Metafields\Database\Factories\MetafieldTranslationFactory;
 use Nvl\Metafields\Definitions\Tables\MetafieldsTables;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * MetafieldTranslation Model
@@ -32,13 +29,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @nvl-consumer-read id
  */
-class MetafieldTranslation extends Model implements Ownable
+class MetafieldTranslation extends Model
 {
     /** @use HasFactory<MetafieldTranslationFactory> */
     use HasFactory;
 
-    use HasOwnership { save as private saveOwned;
-        delete as private deleteOwned; }
     use HasUuids;
     use SoftDeletes { performDeleteOnModel as private performNativeDeleteOnModel; }
 
@@ -68,23 +63,13 @@ class MetafieldTranslation extends Model implements Ownable
         $this->performNativeDeleteOnModel();
     }
 
-    /** @param array<string,mixed> $options */
-    public function save(array $options = []): bool
-    {
-        MetafieldOwnership::declared();
-
-        return $this->saveOwned($options);
-    }
-
-    /** Reject locale mutation when its native host graph is not configured. */
     public function delete(): ?bool
     {
         if ($this->lifecycleSourceGuard !== null) {
             ($this->lifecycleSourceGuard)($this);
         }
-        MetafieldOwnership::declared();
 
-        return $this->deleteOwned();
+        return parent::delete();
     }
 
     public const string TABLE = MetafieldsTables::I18n;

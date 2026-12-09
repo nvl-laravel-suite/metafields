@@ -21,8 +21,6 @@ final class MetafieldsTables
 
     public const string I18n = 'nvl_metafields_i18n';
 
-    public const string OwnerGrants = 'nvl_metafields_tenant_grants';
-
     public const string METAFIELDS = self::Metafields;
 
     public const string METAFIELDS_DEFINITIONS = self::Definitions;

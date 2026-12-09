@@ -11,7 +11,6 @@ use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Models\MetafieldDefinition;
 use Nvl\Metafields\Models\MetafieldTranslation;
 use Nvl\Metafields\Support\ModelIdentifier;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 use Nvl\Translatable\Enums\TranslationSyncMode;
 use Nvl\Translatable\Services\RelatedTranslationStore;
 use RuntimeException;
@@ -28,7 +27,6 @@ final readonly class OwnerMetafieldRecordWriter
      */
     public function __construct(
         private RelatedTranslationStore $translations,
-        private OwnershipWriter $ownershipWriter,
     ) {}
 
     /**
@@ -150,11 +148,7 @@ final readonly class OwnerMetafieldRecordWriter
                 'metafieldable_id' => ModelIdentifier::required($owner),
                 'metafieldable_type' => $owner->getMorphClass(),
             ]);
-            $this->ownershipWriter->create(Metafield::class, static function (array $ownership) use ($metafield): Metafield {
-                $metafield->forceFill($ownership)->save();
-
-                return $metafield;
-            });
+            $metafield->save();
 
             return $metafield;
         }

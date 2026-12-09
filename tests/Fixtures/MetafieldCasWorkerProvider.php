@@ -33,8 +33,6 @@ final class MetafieldCasWorkerProvider extends ServiceProvider
             ]],
             'nvl-translatable.locales' => ['en', 'bg'],
             'nvl-translatable.fallback_locales' => ['en'],
-            'nvl-ownership.enabled' => false,
-            'nvl-tenancy.enabled' => false,
             'cache.default' => 'array',
             'queue.default' => 'sync',
         ]);

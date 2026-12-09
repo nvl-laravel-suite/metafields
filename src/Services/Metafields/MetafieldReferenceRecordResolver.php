@@ -9,24 +9,17 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Nvl\Metafields\Exceptions\MetafieldIntegrityException;
 use Nvl\Metafields\Models\Metafield;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Support\MetafieldReferenceModelRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
- * Resolves reference records through their registered canonical owner boundary.
+ * Resolves reference records through their registered canonical model.
  *
  * @internal
  */
 final readonly class MetafieldReferenceRecordResolver
 {
-    /** Create the canonical reference resolver. */
-    public function __construct(
-        private OwnershipBoundary $boundary,
-    ) {}
-
     /** Resolve an exact reference alias and identifier or fail closed. */
     public function resolve(mixed $alias, mixed $identifier, bool $lock = false): ?Model
     {
@@ -41,7 +34,7 @@ final readonly class MetafieldReferenceRecordResolver
         }
         $reference = $query->first();
 
-        return $reference instanceof Model ? $this->canonical($reference, $id) : null;
+        return $reference instanceof Model ? $this->canonical($reference) : null;
     }
 
     /**
@@ -76,10 +69,9 @@ final readonly class MetafieldReferenceRecordResolver
         }
         $references = [];
         foreach ($ids as $identifier => $id) {
-            // Without ownership the database decides key equality, as it does for a single reference.
-            $reference = $exact[$id] ?? (MetafieldOwnership::declared() ? null : ($folded[strtolower($id)] ?? null));
-            if ($reference instanceof Model && $this->canonical($reference, $id) instanceof Model) {
-                $references[(string) $identifier] = $reference;
+            $reference = $exact[$id] ?? ($folded[strtolower($id)] ?? null);
+            if ($reference instanceof Model) {
+                $references[(string) $identifier] = $this->canonical($reference);
             }
         }
 
@@ -97,7 +89,7 @@ final readonly class MetafieldReferenceRecordResolver
     /** Normalize an identifier the target key can hold, without sending malformed values to its typed column. */
     private function identifier(Model $model, mixed $identifier): ?string
     {
-        $id = is_string($identifier) || is_int($identifier) ? (MetafieldOwnership::declared() ? (string) $identifier : trim((string) $identifier)) : '';
+        $id = is_string($identifier) || is_int($identifier) ? trim((string) $identifier) : '';
         $traits = class_uses_recursive($model);
         if ($id === ''
             || (in_array(HasUuids::class, $traits, true) && ! Str::isUuid($id))
@@ -110,31 +102,20 @@ final readonly class MetafieldReferenceRecordResolver
     }
 
     /**
-     * Start a target query inside the active owner boundary.
+     * Start a target query.
      *
      * @return Builder<Model>
      */
     private function admitted(Model $model): Builder
     {
-        $query = $model->newQuery();
-        if (MetafieldOwnership::active()) {
-            $this->boundary->query($query, MetafieldOwnership::resource($model));
-        }
-
-        return $query;
+        return $model->newQuery();
     }
 
-    /** Require the canonical package connection and, under ownership, the exact requested key. */
-    private function canonical(Model $reference, string $id): ?Model
+    /** Require the canonical package connection. */
+    private function canonical(Model $reference): Model
     {
         if ($reference->getConnection() !== (new Metafield)->getConnection()) {
-            throw new OwnershipViolation('Metafield references must use the canonical package connection.');
-        }
-        if (MetafieldOwnership::declared()) {
-            $key = $reference->getKey();
-            if ((! is_int($key) && ! is_string($key)) || (string) $key !== $id) {
-                return null;
-            }
+            throw new MetafieldIntegrityException('Metafield references must use the canonical package connection.');
         }
 
         return $reference;

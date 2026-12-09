@@ -13,7 +13,6 @@ use Nvl\Metafields\Enums\MetafieldTypeEnum;
 use Nvl\Metafields\Exceptions\MetafieldBatchReadException;
 use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Models\MetafieldDefinition;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
 use Nvl\Metafields\Relations\NumericMetafieldComparison;
 use Nvl\Metafields\Services\MetafieldActorPolicy;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
@@ -22,8 +21,6 @@ use Nvl\Metafields\Support\MetafieldOwnerRegistry;
 use Nvl\Metafields\Support\MetafieldOwnerScope;
 use Nvl\Metafields\Support\MetafieldValidationRuleCompiler;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
  * Compares stored scalar values with exact correlated owner identities.
@@ -32,10 +29,9 @@ use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
  */
 final readonly class OwnerMetafieldQueryAdapter
 {
-    /** Retain explicit capability and active ownership dependencies. */
+    /** Retain explicit capability dependencies. */
     public function __construct(
         private MetafieldOwnerRegistry $registry,
-        private OwnershipBoundary $boundary,
         private MetafieldActorPolicy $actors,
     ) {}
 
@@ -59,19 +55,16 @@ final readonly class OwnerMetafieldQueryAdapter
         if ($owner->getConnection() !== (new Metafield)->getConnection() || $query->getConnection() !== $owner->getConnection()
             || $prototype->getTable() !== $owner->getTable() || $prototype->getConnection() !== $owner->getConnection()
             || $query->getQuery()->from !== $owner->getTable() || $query->getQuery()->unions !== null) {
-            throw new OwnershipViolation('whereNvlMetafield requires the canonical owner table and package connection without unions.');
+            throw new MetafieldBatchReadException('whereNvlMetafield requires the canonical owner table and package connection without unions.');
         }
         $alias = $this->registry->resolveOwnerType($owner);
         $this->groupCallerPredicates($query);
         if (in_array(SoftDeletes::class, class_uses_recursive($prototype), true) && method_exists($prototype, 'getQualifiedDeletedAtColumn')) {
             $column = $prototype->getQualifiedDeletedAtColumn();
             if (! is_string($column) || $column === '') {
-                throw new OwnershipViolation('A canonical Metafield owner requires a valid soft-delete column.');
+                throw new MetafieldBatchReadException('A canonical Metafield owner requires a valid soft-delete column.');
             }
             $query->whereNull($column);
-        }
-        if (MetafieldOwnership::active()) {
-            $this->boundary->query($query, MetafieldOwnership::resource($prototype));
         }
         $definition = MetafieldModelRegistry::query()->active()->where('active_handle', $handle)->where('is_filterable', true)->first();
         if (! $definition instanceof MetafieldDefinition) {

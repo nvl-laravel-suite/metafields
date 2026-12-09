@@ -10,7 +10,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Metafields\Contracts\HasSqlMetafieldScope`
 - `Nvl\Metafields\Contracts\MetafieldAuthorization`
 - `Nvl\Metafields\Contracts\MetafieldBatchAuthorization`
-- `Nvl\Metafields\Contracts\MetafieldCatalogAccess`
 - `Nvl\Metafields\Contracts\MetafieldDiagnosticAccess`
 - `Nvl\Metafields\Contracts\MetafieldReferenceAuthorization`
 - `Nvl\Metafields\Database\Factories\MetafieldDefinitionAssignmentFactory`
@@ -21,7 +20,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Metafields\Enums\MetafieldAbility`
 - `Nvl\Metafields\Enums\MetafieldJsonPropertyTypeEnum`
 - `Nvl\Metafields\Enums\MetafieldTypeEnum`
-- `Nvl\Metafields\Events\MetafieldDefinitionCatalogGrantAudited`
 - `Nvl\Metafields\Events\MetafieldSet`
 - `Nvl\Metafields\Events\MetafieldsSynced`
 - `Nvl\Metafields\Exceptions\InvalidMetafieldMutationException`
@@ -35,7 +33,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Metafields\Models\MetafieldDefinitionAssignment`
 - `Nvl\Metafields\Models\MetafieldDefinitionTranslation`
 - `Nvl\Metafields\Models\MetafieldTranslation`
-- `Nvl\Metafields\Ownership\MetafieldOwnerCatalog`
 - `Nvl\Metafields\Services\LegacyMetafieldImporter`
 - `Nvl\Metafields\Services\MetafieldDefinitions`
 - `Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionCatalog`
@@ -99,14 +96,6 @@ resolved @param Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquen
 public abstract function scopeValues(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Illuminate\Database\Eloquent\Builder $query, Nvl\Support\Owners\OwnerBatch $owners): void
 @param Builder<Metafield> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\Metafield> $query
-```
-
-## Nvl\Metafields\Contracts\MetafieldCatalogAccess
-
-```text
-interface Nvl\Metafields\Contracts\MetafieldCatalogAccess
-public abstract function assertCanGrant(string $sourceId, int $revision): void
-public abstract function assertCanRevoke(string $grantId): void
 ```
 
 ## Nvl\Metafields\Contracts\MetafieldDiagnosticAccess
@@ -284,28 +273,11 @@ public static function from(string|int $value): static
 public static function tryFrom(string|int $value): ?static
 ```
 
-## Nvl\Metafields\Events\MetafieldDefinitionCatalogGrantAudited
-
-```text
-final readonly class Nvl\Metafields\Events\MetafieldDefinitionCatalogGrantAudited implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
-public function __construct(string $operation, string $grantId, string $ownerScopeKey, string $definitionId, int $sourceRevision, int $grantRevision, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
-public function schemaVersion(): int
-public readonly string $definitionId
-public readonly string $grantId
-public readonly int $grantRevision
-public readonly string $operation
-public readonly string $ownerScopeKey
-public readonly int $schemaVersion
-public readonly int $sourceRevision
-```
-
 ## Nvl\Metafields\Events\MetafieldSet
 
 ```text
-final readonly class Nvl\Metafields\Events\MetafieldSet implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Metafields\Events\MetafieldSet implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $metafieldId, string $ownerType, int|string $ownerId, string $definitionId, int $revision, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly string $definitionId
 public readonly string $metafieldId
@@ -318,10 +290,9 @@ public readonly int $schemaVersion
 ## Nvl\Metafields\Events\MetafieldsSynced
 
 ```text
-final readonly class Nvl\Metafields\Events\MetafieldsSynced implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Metafields\Events\MetafieldsSynced implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $ownerType, int|string $ownerId, array $metafieldIds, int $schemaVersion=1): mixed
 @param list<string> $metafieldIds
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $metafieldIds
 @param list<string> $metafieldIds
@@ -372,14 +343,12 @@ public static function forResource(string $resource, string $id): self
 ## Nvl\Metafields\Models\Metafield
 
 ```text
-class Nvl\Metafields\Models\Metafield extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable, Nvl\Translatable\Contracts\TranslatableModel
+class Nvl\Metafields\Models\Metafield extends Illuminate\Database\Eloquent\Model implements Nvl\Translatable\Contracts\TranslatableModel
 public const string TABLE=\Nvl\Metafields\Definitions\Tables\MetafieldsTables::Metafields
 public function definition(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<MetafieldDefinition, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Metafields\Models\MetafieldDefinition, $this>
 public function delete(): ?bool
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getAllTranslations(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, Model>
 resolved @return Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Model>
@@ -399,16 +368,7 @@ public function isTranslatableAttribute(string $key): bool
 public function metafieldable(): Illuminate\Database\Eloquent\Relations\MorphTo
 @return MorphTo<Model, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\Metafield>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
 public function resolveTranslation(string $field, ?string $locale=null): Nvl\Translatable\TranslationResolution
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeOrderByTranslated(Illuminate\Database\Eloquent\Builder $query, string $field, string $direction="asc", ?string $locale=null): Illuminate\Database\Eloquent\Builder
 @param Builder<static> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\Metafield> $query
@@ -478,7 +438,6 @@ resolved @property-read Nvl\Metafields\Models\MetafieldDefinition $definition
 resolved @property-read Illuminate\Database\Eloquent\Model $metafieldable
 @property string $metafieldable_id
 @property string $metafieldable_type
-@property (string | null) $owner_scope_key
 @property (string | null) $referenced_id
 @property int $revision
 @property-read Collection<int, Model> $translations
@@ -491,21 +450,15 @@ resolved @property (Illuminate\Support\Carbon | null) $updated_at
 ## Nvl\Metafields\Models\MetafieldDefinition
 
 ```text
-class Nvl\Metafields\Models\MetafieldDefinition extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable, Nvl\Translatable\Contracts\TranslatableModel
+class Nvl\Metafields\Models\MetafieldDefinition extends Illuminate\Database\Eloquent\Model implements Nvl\Translatable\Contracts\TranslatableModel
 public const string TABLE=\Nvl\Metafields\Definitions\Tables\MetafieldsTables::Definitions
-public static function allowsCentralCatalog(): bool
 public function assignments(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<MetafieldDefinitionAssignment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Metafields\Models\MetafieldDefinitionAssignment, $this>
 public function clearDefaultValue(): void
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
 public function displayDescription(?string $locale=null): ?string
 public function displayHint(?string $locale=null): ?string
 public function displayTitle(?string $locale=null): string
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public static function generateHandle(string $namespace, string $key): string
 public function getAllTranslations(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, Model>
@@ -528,13 +481,6 @@ public function isTranslatableAttribute(string $key): bool
 public function metafields(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<Metafield, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Metafields\Models\Metafield, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\MetafieldDefinition>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
 public function resolveRouteBinding(mixed $value, mixed $field=null): ?Nvl\Metafields\Models\MetafieldDefinition
 @param mixed $value
 @param (string | null) $field
@@ -542,8 +488,6 @@ public function resolveSoftDeletableRouteBinding(mixed $value, mixed $field=null
 @param mixed $value
 @param (string | null) $field
 public function resolveTranslation(string $field, ?string $locale=null): Nvl\Translatable\TranslationResolution
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeActive(Illuminate\Database\Eloquent\Builder $query): void
 @param Builder<self> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\MetafieldDefinition> $query
@@ -613,11 +557,6 @@ resolved @method static Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Mode
 @property (string | null) $active_handle
 @property (Carbon | null) $archived_at
 resolved @property (Illuminate\Support\Carbon | null) $archived_at
-@property (string | null) $catalog_import_key
-@property (string | null) $catalog_import_request_hash
-@property (string | null) $catalog_source_hash
-@property (string | null) $catalog_source_id
-@property (int | null) $catalog_source_revision
 @property (string | null) $default_referenced_id
 @property (string | null) $default_value
 @property (Carbon | null) $deleted_at
@@ -631,8 +570,6 @@ resolved @property (Illuminate\Support\Carbon | null) $deleted_at
 @property (array<int, array{key: string, type: string, isRequired: bool}> | null) $json_property_schema
 @property string $key
 @property string $namespace
-@property (string | null) $owner_scope_key
-@property (string | null) $ownership_key
 @property (string | null) $referenced_model_type
 @property int $revision
 @property-read Collection<int, Model> $translations
@@ -645,27 +582,13 @@ resolved @property Nvl\Metafields\Enums\MetafieldTypeEnum $type
 ## Nvl\Metafields\Models\MetafieldDefinitionAssignment
 
 ```text
-class Nvl\Metafields\Models\MetafieldDefinitionAssignment extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Metafields\Models\MetafieldDefinitionAssignment extends Illuminate\Database\Eloquent\Model
 public const string TABLE=\Nvl\Metafields\Definitions\Tables\MetafieldsTables::DefinitionAssignments
 public function definition(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<MetafieldDefinition, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Metafields\Models\MetafieldDefinition, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\MetafieldDefinitionAssignment>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property-read (MetafieldDefinition | null) $definition
 resolved @property-read (Nvl\Metafields\Models\MetafieldDefinition | null) $definition
 @property string $definition_id
@@ -673,10 +596,8 @@ resolved @property-read (Nvl\Metafields\Models\MetafieldDefinition | null) $defi
 @property string $id
 @property bool $is_active
 @property bool $is_required
-@property (string | null) $owner_scope_key
 @property (list<string> | null) $owner_scopes
 @property string $owner_type
-@property (string | null) $ownership_key
 @property (string | null) $section
 @property (array<string, mixed> | null) $ui_config
 ```
@@ -684,27 +605,13 @@ resolved @property-read (Nvl\Metafields\Models\MetafieldDefinition | null) $defi
 ## Nvl\Metafields\Models\MetafieldDefinitionTranslation
 
 ```text
-final class Nvl\Metafields\Models\MetafieldDefinitionTranslation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Metafields\Models\MetafieldDefinitionTranslation extends Illuminate\Database\Eloquent\Model
 public const string TABLE=\Nvl\Metafields\Definitions\Tables\MetafieldsTables::DefinitionsI18n
 public function definition(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<MetafieldDefinition, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Metafields\Models\MetafieldDefinition, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\MetafieldDefinitionTranslation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property (string | null) $default_value
 @property-read MetafieldDefinition $definition
 resolved @property-read Nvl\Metafields\Models\MetafieldDefinition $definition
@@ -713,8 +620,6 @@ resolved @property-read Nvl\Metafields\Models\MetafieldDefinition $definition
 @property string $id
 @property string $locale
 @property string $metafield_definition_id
-@property (string | null) $owner_scope_key
-@property (string | null) $ownership_key
 @property (array<string, mixed> | null) $properties
 @property string $title
 ```
@@ -722,40 +627,20 @@ resolved @property-read Nvl\Metafields\Models\MetafieldDefinition $definition
 ## Nvl\Metafields\Models\MetafieldTranslation
 
 ```text
-class Nvl\Metafields\Models\MetafieldTranslation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Metafields\Models\MetafieldTranslation extends Illuminate\Database\Eloquent\Model
 public const string TABLE=\Nvl\Metafields\Definitions\Tables\MetafieldsTables::I18n
 public function delete(): ?bool
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
 public function metafield(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Metafield, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Metafields\Models\Metafield, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Metafields\Models\MetafieldTranslation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property string $id
 @property string $locale
 @property-read Metafield $metafield
 resolved @property-read Nvl\Metafields\Models\Metafield $metafield
 @property string $metafield_id
 @property (string | null) $value
-```
-
-## Nvl\Metafields\Ownership\MetafieldOwnerCatalog
-
-```text
-final readonly class Nvl\Metafields\Ownership\MetafieldOwnerCatalog
-public function __construct(Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Ownership\Contracts\OwnershipContext $context, Nvl\Support\Ownership\Contracts\OwnershipReadiness $readiness, Nvl\Support\Ownership\Services\OwnershipResourceRegistry $resources, Nvl\Metafields\Contracts\MetafieldCatalogAccess $access, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionCatalogProjector $projection, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionWriter $writer, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionAssignmentSyncer $assignments, Nvl\Metafields\Services\Metafields\MetafieldReferenceRecordResolver $references, Nvl\Support\Events\DomainEventDispatcher $events): mixed
-public function grant(string $sourceId, int $revision): Nvl\Metafields\Models\MetafieldDefinitionOwnerGrant
-public function revoke(string $grantId, int $expectedRevision): Nvl\Metafields\Models\MetafieldDefinitionOwnerGrant
 ```
 
 ## Nvl\Metafields\Services\LegacyMetafieldImporter
@@ -784,15 +669,11 @@ resolved @return array{schema_fingerprint: string, fingerprint: string, source: 
 
 ```text
 final readonly class Nvl\Metafields\Services\MetafieldDefinitions
-public function __construct(Nvl\Metafields\Services\MetafieldActorPolicy $actors, Nvl\Metafields\Contracts\MetafieldAuthorization $authorization, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionInput $input, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionWriter $writer, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionAssignmentSyncer $assignments, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionMutationGuard $guard, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionRemover $remover, Nvl\Metafields\Ownership\MetafieldOwnerCatalog $catalog): mixed
+public function __construct(Nvl\Metafields\Services\MetafieldActorPolicy $actors, Nvl\Metafields\Contracts\MetafieldAuthorization $authorization, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionInput $input, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionWriter $writer, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionAssignmentSyncer $assignments, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionMutationGuard $guard, Nvl\Metafields\Services\MetafieldDefinitions\MetafieldDefinitionRemover $remover): mixed
 public function archive(Nvl\Metafields\Models\MetafieldDefinition|string $definition, bool $archived, int $expectedRevision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Metafields\Models\MetafieldDefinition
 public function create(array $attributes, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Metafields\Models\MetafieldDefinition
 @param array<string, mixed> $attributes
 public function delete(Nvl\Metafields\Models\MetafieldDefinition|string $definition, int $expectedRevision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, bool $deleteValues=false): bool
-public function grant(string $definitionId, int $sourceRevision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Metafields\Models\MetafieldDefinitionOwnerGrant
-public function import(array $request, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Metafields\Models\MetafieldDefinition
-@param array<string, mixed> $request
-public function revoke(string $grantId, int $expectedRevision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Metafields\Models\MetafieldDefinitionOwnerGrant
 public function update(Nvl\Metafields\Models\MetafieldDefinition|string $definition, array $attributes, int $expectedRevision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Metafields\Models\MetafieldDefinition
 @param array<string, mixed> $attributes
 ```
@@ -871,7 +752,7 @@ resolved @return Illuminate\Support\Collection<string, Nvl\Metafields\Models\Met
 
 ```text
 final readonly class Nvl\Metafields\Services\Metafields\OwnerMetafieldBatchReader
-public function __construct(Nvl\Metafields\Support\MetafieldOwnerRegistry $registry, Nvl\Metafields\Contracts\MetafieldBatchAuthorization $policy, Nvl\Metafields\Services\Metafields\MetafieldBatchReferenceLoader $references, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Contracts\LocaleCatalog $locales): mixed
+public function __construct(Nvl\Metafields\Support\MetafieldOwnerRegistry $registry, Nvl\Metafields\Contracts\MetafieldBatchAuthorization $policy, Nvl\Metafields\Services\Metafields\MetafieldBatchReferenceLoader $references, Nvl\Support\Contracts\LocaleCatalog $locales): mixed
 public function read(array $owners, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, ?string $locale=null): array
 @param list<Model> $owners
 resolved @param list<Illuminate\Database\Eloquent\Model> $owners

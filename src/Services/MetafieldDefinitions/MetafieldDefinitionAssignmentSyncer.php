@@ -6,7 +6,6 @@ namespace Nvl\Metafields\Services\MetafieldDefinitions;
 
 use Nvl\Metafields\Models\MetafieldDefinition;
 use Nvl\Metafields\Models\MetafieldDefinitionAssignment;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 
 /**
  * @internal
@@ -15,8 +14,6 @@ use Nvl\Support\Ownership\Contracts\OwnershipWriter;
  */
 final class MetafieldDefinitionAssignmentSyncer
 {
-    public function __construct(private OwnershipWriter $ownershipWriter) {}
-
     /**
      * Write the assignment for its owner type; an existing row keeps stored values for omitted keys.
      *
@@ -46,15 +43,7 @@ final class MetafieldDefinitionAssignmentSyncer
             }
         }
         $definitionAssignment->fill($attributes);
-        if ($definitionAssignment->exists) {
-            $definitionAssignment->save();
-        } else {
-            $this->ownershipWriter->create($definitionAssignment::class, static function (array $ownership) use ($definitionAssignment): MetafieldDefinitionAssignment {
-                $definitionAssignment->forceFill($ownership)->save();
-
-                return $definitionAssignment;
-            });
-        }
+        $definitionAssignment->save();
 
         if ($definitionAssignment->trashed()) {
             $definitionAssignment->restore();

@@ -12,15 +12,11 @@ use Nvl\Metafields\Database\Factories\MetafieldDefinitionTranslationFactory;
 use Nvl\Metafields\Definitions\Tables\MetafieldsTables;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * Stores localized definition copy and defaults for one metafield locale.
  *
- * @property string|null $owner_scope_key Canonical technical partition when adopted
  * @property string $id
- * @property string|null $ownership_key Canonical definition partition identity
  * @property string $metafield_definition_id
  * @property string $locale
  * @property string $title
@@ -34,12 +30,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @nvl-consumer-read id
  */
-final class MetafieldDefinitionTranslation extends Model implements Ownable
+final class MetafieldDefinitionTranslation extends Model
 {
     /** @use HasFactory<MetafieldDefinitionTranslationFactory> */
     use HasFactory;
 
-    use HasOwnership;
     use HasUuids;
 
     public const string TABLE = MetafieldsTables::DefinitionsI18n;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Nvl\Metafields\Providers;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\ServiceProvider;
 use Nvl\Metafields\Adoption\LegacyMetafieldAdoptionAdapter;
 use Nvl\Metafields\Console\Commands\MetafieldDefinitionAddCommand;
@@ -13,17 +12,11 @@ use Nvl\Metafields\Console\Commands\MetafieldDoctorCommand;
 use Nvl\Metafields\Console\Commands\MetafieldListCommand;
 use Nvl\Metafields\Contracts\MetafieldAuthorization;
 use Nvl\Metafields\Contracts\MetafieldBatchAuthorization;
-use Nvl\Metafields\Contracts\MetafieldCatalogAccess;
 use Nvl\Metafields\Contracts\MetafieldDiagnosticAccess;
 use Nvl\Metafields\Contracts\MetafieldReferenceAuthorization;
 use Nvl\Metafields\Models\Metafield;
-use Nvl\Metafields\Models\MetafieldTranslation;
-use Nvl\Metafields\Ownership\MetafieldAdoptionAdapter;
-use Nvl\Metafields\Ownership\MetafieldOwnership;
-use Nvl\Metafields\Ownership\MetafieldResourceRegistrar;
 use Nvl\Metafields\Services\ConfiguredMetafieldAuthorization;
 use Nvl\Metafields\Services\ConfiguredMetafieldReferenceAuthorization;
-use Nvl\Metafields\Services\DenyMetafieldCatalogAccess;
 use Nvl\Metafields\Services\DenyMetafieldDiagnosticAccess;
 use Nvl\Metafields\Services\MetafieldDoctor;
 use Nvl\Metafields\Services\MetafieldModelRegistry;
@@ -31,19 +24,16 @@ use Nvl\Metafields\Services\Metafields\MetafieldOwnerModelResolver;
 use Nvl\Metafields\Services\Metafields\MetafieldReferenceRecordResolver;
 use Nvl\Metafields\Services\UnsupportedMetafieldBatchAuthorization;
 use Nvl\Metafields\Support\MetafieldOwnerRegistry;
-use Nvl\Ownership\Services\OwnershipAdoptionRegistry;
 use Nvl\Support\Adoption\AdoptionRegistry;
 use Nvl\Support\Doctor\PackageDoctorContributor;
 use Nvl\Support\Globals\GlobalNames;
-use Nvl\Support\Ownership\Contracts\OwnershipIntegratedProvider;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Support\Providers\SupportServiceProvider;
 use Nvl\Support\Traits\MergesPackageConfiguration;
 use Nvl\Support\Traits\RegistersNamespacedResources;
 use Nvl\Translatable\Services\TranslationResourceRegistry;
 
-/** Registers the native Metafield domain and optional ownership integration. */
-final class MetafieldsServiceProvider extends ServiceProvider implements OwnershipIntegratedProvider
+/** Registers the native Metafield domain. */
+final class MetafieldsServiceProvider extends ServiceProvider
 {
     use MergesPackageConfiguration;
     use RegistersNamespacedResources;
@@ -58,7 +48,6 @@ final class MetafieldsServiceProvider extends ServiceProvider implements Ownersh
         $this->app->booting(fn () => $this->app->make(MetafieldModelRegistry::class)->prepare());
         $this->app->scoped(MetafieldOwnerModelResolver::class);
         $this->app->scoped(MetafieldReferenceRecordResolver::class);
-        $this->app->bindIf(MetafieldCatalogAccess::class, DenyMetafieldCatalogAccess::class);
         $this->app->bindIf(MetafieldDiagnosticAccess::class, DenyMetafieldDiagnosticAccess::class);
         $this->app->bindIf(MetafieldAuthorization::class, ConfiguredMetafieldAuthorization::class);
         $this->app->bindIf(MetafieldBatchAuthorization::class, function (): MetafieldBatchAuthorization {
@@ -73,16 +62,7 @@ final class MetafieldsServiceProvider extends ServiceProvider implements Ownersh
 
     public function boot(TranslationResourceRegistry $translationResources, MetafieldOwnerRegistry $owners): void
     {
-        $this->app->make(MetafieldResourceRegistrar::class)->register($this->app->make(OwnershipResourceRegistry::class));
-        if ($this->app->bound(OwnershipAdoptionRegistry::class)) {
-            $this->app->make(OwnershipAdoptionRegistry::class)->register('metafields', MetafieldAdoptionAdapter::class);
-        }
         $this->app->make(AdoptionRegistry::class)->register('metafields', LegacyMetafieldAdoptionAdapter::class);
-        foreach ([Metafield::class, MetafieldTranslation::class] as $model) {
-            $model::addGlobalScope('metafield-ownership-configuration', static function (Builder $query): void {
-                MetafieldOwnership::declared();
-            });
-        }
         $this->publishes([__DIR__.'/../../resources/boost/skills' => base_path('.agents/skills')], 'nvl-metafields-skills');
         $this->publishesMigrations([__DIR__.'/../../database/migrations' => database_path('migrations')], 'nvl-metafields-migrations');
         if ($this->app->runningInConsole()) {
