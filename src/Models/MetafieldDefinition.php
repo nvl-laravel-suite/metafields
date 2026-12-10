@@ -362,7 +362,7 @@ class MetafieldDefinition extends Model implements TranslatableModel
     }
 
     /**
-     * Resolve explicit trashed bindings without losing canonical ownership.
+     * Resolve explicit trashed bindings through the exact configured root.
      *
      * @param  mixed  $value
      * @param  string|null  $field

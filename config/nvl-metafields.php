@@ -22,8 +22,8 @@ return [
     | Authorization
     |--------------------------------------------------------------------------
     |
-    | Set owner_ability to null to authorize owner mutations through the
-    | owner's update policy. A named Gate ability may be configured instead.
+    | Set owner_ability to null to authorize owner reads and mutations through
+    | the owner's update policy. A named Gate ability may be configured instead.
     |
     */
     'authorization' => [

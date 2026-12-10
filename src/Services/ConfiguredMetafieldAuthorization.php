@@ -55,6 +55,14 @@ final class ConfiguredMetafieldAuthorization implements MetafieldAuthorization
         Gate::forUser($actor)->authorize($configuredAbility, $arguments);
     }
 
+    /**
+     * Authorize an owner-scoped read or mutation.
+     *
+     * When `nvl-metafields.authorization.owner_ability` is unset, all owner
+     * abilities (including {@see MetafieldAbility::ViewOwner}) intentionally
+     * default to the owner's `update` Gate policy to fail closed unless the
+     * host configures `owner_ability` or binds {@see MetafieldAuthorization}.
+     */
     public function authorizeOwner(
         Authenticatable|SystemActor $actor,
         MetafieldAbility $ability,
@@ -62,6 +70,12 @@ final class ConfiguredMetafieldAuthorization implements MetafieldAuthorization
         ?MetafieldDefinition $definition = null,
     ): void {
         $configuredAbility = config('nvl-metafields.authorization.owner_ability');
+
+        if ($configuredAbility !== null && $configuredAbility !== '' && ! is_string($configuredAbility)) {
+            throw new AuthorizationException(
+                'The Metafield owner Gate ability must be a string.',
+            );
+        }
 
         if (is_string($configuredAbility) && $configuredAbility !== '') {
             $arguments = [$ability->value];

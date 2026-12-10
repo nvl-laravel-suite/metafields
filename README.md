@@ -4,11 +4,11 @@ Typed, optionally localized custom fields for registered Eloquent owners on Lara
 
 Permanent owner deletion is an explicit host lifecycle. Grant `metafields.purge`, authorize `PurgeOwnerValues` and retain `MutateOwner`/`DeleteOwnerValue` policy. Inside an existing transaction on the exact owner/value connection, call `MetafieldValues::purgeBeforeOwnerDeletion($owner, $actor)`, then permanently delete that owner before committing. The service locks the canonical owner, purges active and cleared values/locales in bounded batches, preserves definitions and other owners, and publishes its synchronization fact after the outer commit. A connection alias cannot substitute for the same transaction. Normal soft deletion retains values; no destructive trait hooks run automatically. Raw deletion and key reuse bypass this lifecycle.
 
-Doctor's owner-reference sample requires a host `MetafieldDiagnosticAccess` binding explicitly approving `SystemActor::Background` and current Ownership admission when declared. Its default denies and reports inspection skipped. This dedicated read policy never routes a background enum through unrelated global Gate hooks. It inspects at most 100 visible value references, detects additional rows with one sentinel, and retains configured host scopes while including soft-deleted owners. Unresolved references may be scoped out or unregistered; this is a bounded diagnostic, not a global orphan inventory or deletion authority. Previously orphaned identities require reviewed host recovery before reuse.
+Doctor's owner-reference sample requires a host `MetafieldDiagnosticAccess` binding explicitly approving `SystemActor::Background`. Its default denies and reports inspection skipped. This dedicated read policy never routes a background enum through unrelated global Gate hooks. It inspects at most 100 visible value references, detects additional rows with one sentinel, and retains configured host scopes while including soft-deleted owners. Unresolved references may be scoped out or unregistered; this is a bounded diagnostic, not a global orphan inventory or deletion authority. Previously orphaned identities require reviewed host recovery before reuse.
 
 ## Install and register owners
 
-Install `nvl/metafields:^7.0` with its declared `nvl/core` and `nvl/translatable` dependencies. Publish the package configuration with Laravel vendor publishing when overrides are needed, choose one migration owner, and run the package migrations. Configure authorization explicitly before enabling operations.
+Install `nvl/metafields:^8.0` with its declared `nvl/core` and `nvl/translatable` dependencies. Publish the package configuration with Laravel vendor publishing when overrides are needed, choose one migration owner, and run the package migrations. Configure authorization explicitly before enabling operations.
 
 Configure stable aliases in `nvl-metafields.owners` and `nvl-metafields.reference_models`:
 
@@ -26,7 +26,7 @@ Configure stable aliases in `nvl-metafields.owners` and `nvl-metafields.referenc
 ],
 ```
 
-Owners and reference targets must be persisted, registered models. Values store the host model's native morph identity and exact string representation of its key. Configure native Ownership resources when isolating definitions or owners; unscoped hosts can use ordinary models.
+Owners and reference targets must be persisted, registered models. Values store the host model's native morph identity and exact string representation of its key.
 
 Implement `HasMetafieldScope` when a model's records have different eligible fields. Return the record's scope key and declare the allowed `value` and `label` pairs. Set `assignment.ownerScopes` to select keys. A null assignment applies to every record. Lists, defaults, required-field checks and writes all use the canonical owner's scope. For SQL comparisons of scoped fields, implement `HasSqlMetafieldScope` with the persisted column representing that key. A computed PHP scope remains available through the record and batch APIs.
 

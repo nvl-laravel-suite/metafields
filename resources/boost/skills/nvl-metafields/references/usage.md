@@ -163,11 +163,10 @@ independent target copies, not live references to central mutable schema. Do not
 accept a forged source snapshot, owner identity or provenance in editor input.
 
 Set `nvl-metafields.models.definition` before boot. A concrete native subclass must
-retain UUID, required casts, handle/default/revision hooks, relations, ownership and
+retain UUID, required casts, handle/default/revision hooks, relations and
 package effective storage. Values, assignment, translation and grant models remain
 fixed. Add columns with host migrations; preserve parent hooks and use observers or
-bootable traits for extra listeners. Native Ownership is optional for unowned hosts
-and requires explicit declarations, runtime admission and reviewed adoption when owned.
+bootable traits for extra listeners.
 No Media/Content/DTO runtime is needed for basic typed fields; do not invent feature
 flags or bypass reference policy when composing optional packages.
 

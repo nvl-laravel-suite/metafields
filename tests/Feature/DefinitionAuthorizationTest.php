@@ -152,3 +152,22 @@ it('uses native definition gates as the default and denies undefined or malforme
     expect(fn () => $authorization->authorizeDefinition(SystemActor::Background, MetafieldAbility::MutateOwner, $definition))
         ->toThrow(AuthorizationException::class);
 });
+
+it('rejects malformed owner_ability config and defaults unset owner_ability to the update gate', function (): void {
+    $authorization = app(ConfiguredMetafieldAuthorization::class);
+    $owner = TestMetafieldOwner::query()->create(['name' => 'Widget']);
+
+    config(['nvl-metafields.authorization.owner_ability' => false]);
+    expect(fn () => $authorization->authorizeOwner(SystemActor::Background, MetafieldAbility::ViewOwner, $owner))
+        ->toThrow(AuthorizationException::class);
+
+    config(['nvl-metafields.authorization.owner_ability' => null]);
+    Gate::define('view', static fn (SystemActor $actor, TestMetafieldOwner $target): bool => true);
+    Gate::define('update', static fn (SystemActor $actor, TestMetafieldOwner $target): bool => false);
+    expect(fn () => $authorization->authorizeOwner(SystemActor::Background, MetafieldAbility::ViewOwner, $owner))
+        ->toThrow(AuthorizationException::class);
+
+    Gate::define('update', static fn (SystemActor $actor, TestMetafieldOwner $target): bool => $target->is($owner));
+    $authorization->authorizeOwner(SystemActor::Background, MetafieldAbility::ViewOwner, $owner);
+    expect(true)->toBeTrue();
+});
