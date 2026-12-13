@@ -566,7 +566,8 @@
                 "delete",
                 "purgeBeforeOwnerDeletion",
                 "set",
-                "sync"
+                "sync",
+                "syncMany"
             ],
             "properties": [],
             "constants": []
@@ -607,10 +608,19 @@
             "properties": [],
             "constants": []
         },
+        "Nvl\\Metafields\\Traits\\DeletesMetafieldsOnOwnerDelete": {
+            "kind": "trait",
+            "file": "src/Traits/DeletesMetafieldsOnOwnerDelete.php",
+            "methods": [],
+            "properties": [],
+            "constants": []
+        },
         "Nvl\\Metafields\\Traits\\HasMetafields": {
             "kind": "trait",
             "file": "src/Traits/HasMetafields.php",
             "methods": [
+                "scopeWhereMetafieldBoolean",
+                "scopeWhereMetafieldEquals",
                 "scopeWhereNvlMetafield"
             ],
             "properties": [],

@@ -10,6 +10,7 @@ use Nvl\Metafields\Console\Commands\MetafieldDefinitionAddCommand;
 use Nvl\Metafields\Console\Commands\MetafieldDefinitionRemoveCommand;
 use Nvl\Metafields\Console\Commands\MetafieldDoctorCommand;
 use Nvl\Metafields\Console\Commands\MetafieldListCommand;
+use Nvl\Metafields\Console\Commands\PruneOrphanMetafieldsCommand;
 use Nvl\Metafields\Contracts\MetafieldAuthorization;
 use Nvl\Metafields\Contracts\MetafieldBatchAuthorization;
 use Nvl\Metafields\Contracts\MetafieldDiagnosticAccess;
@@ -71,6 +72,7 @@ final class MetafieldsServiceProvider extends ServiceProvider
                 MetafieldDefinitionRemoveCommand::class,
                 MetafieldListCommand::class,
                 MetafieldDoctorCommand::class,
+                PruneOrphanMetafieldsCommand::class,
             ]);
         }
         $langPath = __DIR__.'/../../lang';

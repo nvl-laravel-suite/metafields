@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Nvl\Metafields\Services;
 
+use Carbon\CarbonInterface;
+use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Nvl\Metafields\Contracts\MetafieldAuthorization;
 use Nvl\Metafields\Enums\MetafieldAbility;
 use Nvl\Metafields\Events\MetafieldSet;
@@ -49,7 +53,7 @@ use TypeError;
  *
  * @api
  *
- * @phpstan-type SyncItem array{definitionId:string,clear?:bool,value?:mixed,translations?:array<string,mixed>|null,translation_mode?:TranslationSyncMode,expected_revision?:int|null}
+ * @phpstan-type SyncItem array{definitionId:string,clear?:bool,value?:mixed,translations?:array<string,mixed>|null,translation_mode?:TranslationSyncMode,expected_revision?:int|null,id?:string,created_at?:DateTimeInterface|string,createdAt?:DateTimeInterface|string,updated_at?:DateTimeInterface|string,updatedAt?:DateTimeInterface|string}
  */
 final class MetafieldValues
 {
@@ -81,13 +85,56 @@ final class MetafieldValues
     }
 
     /**
+     * Sync metafield items for a bounded batch of owners in chunked transactions.
+     *
+     * @param  list<array{owner: Model, items: list<array<string, mixed>>}>  $entries
+     * @return list<Collection<int, Metafield>>
+     */
+    public function syncMany(array $entries, Authenticatable|SystemActor $actor, int $chunkSize = 100): array
+    {
+        if (count($entries) > 500) {
+            throw new InvalidArgumentException('Metafield batch sync accepts at most 500 owners per call.');
+        }
+
+        if ($entries === []) {
+            return [];
+        }
+
+        $actor = $this->actors->authorize($actor, 'write');
+        $chunkSize = max(1, min(100, $chunkSize));
+        $connection = (new Metafield)->getConnection();
+        /** @var list<Collection<int, Metafield>> $results */
+        $results = [];
+
+        foreach (array_chunk($entries, $chunkSize) as $chunk) {
+            /** @var list<Collection<int, Metafield>> $chunkResults */
+            $chunkResults = $connection->transaction(function () use ($chunk, $actor): array {
+                /** @var list<Collection<int, Metafield>> $synced */
+                $synced = [];
+                foreach ($chunk as $entry) {
+                    $synced[] = $this->syncAuthorized($entry['owner'], $entry['items'], $actor);
+                }
+
+                return $synced;
+            }, MetafieldConfiguration::positiveInteger('nvl-metafields.transactions.attempts', 3));
+
+            foreach ($chunkResults as $collection) {
+                $results[] = $collection;
+            }
+        }
+
+        return $results;
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $items
      * @return Collection<int, Metafield>
      */
     private function syncAuthorized(Model $owner, array $items, Authenticatable|SystemActor $actor): Collection
     {
-        $this->validateItems($items);
-        /** @var list<array{definitionId:string,clear?:bool|0|1|'0'|'1',value?:mixed,translations?:array<string,mixed>|null,translation_mode?:TranslationSyncMode|string,expected_revision?:int|float|numeric-string|bool|null}> $validatedItems */
+        $allowAdoptionFields = $actor === SystemActor::Background;
+        $this->validateItems($items, $allowAdoptionFields);
+        /** @var list<array{definitionId:string,clear?:bool|0|1|'0'|'1',value?:mixed,translations?:array<string,mixed>|null,translation_mode?:TranslationSyncMode|string,expected_revision?:int|float|numeric-string|bool|null,id?:string,created_at?:DateTimeInterface|string,createdAt?:DateTimeInterface|string,updated_at?:DateTimeInterface|string,updatedAt?:DateTimeInterface|string}> $validatedItems */
         $validatedItems = $items;
         $items = collect($validatedItems)->map(static function (array $item): array {
             if (array_key_exists('clear', $item)) {
@@ -229,6 +276,10 @@ final class MetafieldValues
                     continue;
                 }
 
+                $explicitId = $actor === SystemActor::Background && isset($item['id']) ? $item['id'] : null;
+                $explicitCreatedAt = $actor === SystemActor::Background ? $this->parseAdoptionTimestamp($item['created_at'] ?? $item['createdAt'] ?? null) : null;
+                $explicitUpdatedAt = $actor === SystemActor::Background ? $this->parseAdoptionTimestamp($item['updated_at'] ?? $item['updatedAt'] ?? null) : null;
+
                 if ($definition->is_translatable) {
                     $this->syncValidator->validateTranslations(
                         $item,
@@ -240,12 +291,13 @@ final class MetafieldValues
                     );
                     $translations = $item['translations'] ?? [];
 
-                    $metafield = $this->recordWriter->upsertRecord($metafield, $owner, $definition->id);
+                    $metafield = $this->recordWriter->upsertRecord($metafield, $owner, $definition->id, $explicitId, $explicitCreatedAt, $explicitUpdatedAt);
                     $this->recordWriter->syncTranslations(
                         metafield: $metafield,
                         translations: $translations,
                         definition: $definition,
                         mode: ($item['translation_mode'] ?? TranslationSyncMode::Patch),
+                        explicitUpdatedAt: $explicitUpdatedAt,
                     );
                     $metafield->refresh()->loadMissing(['translations', 'definition']);
                     $syncedMetafields->push($metafield);
@@ -265,8 +317,8 @@ final class MetafieldValues
                     $index,
                 );
 
-                $metafield = $this->recordWriter->upsertRecord($metafield, $owner, $definition->id);
-                $this->recordWriter->syncValue($metafield, $item['value'] ?? null);
+                $metafield = $this->recordWriter->upsertRecord($metafield, $owner, $definition->id, $explicitId, $explicitCreatedAt, $explicitUpdatedAt);
+                $this->recordWriter->syncValue($metafield, $item['value'] ?? null, $explicitUpdatedAt);
                 $metafield->refresh()->loadMissing('definition');
                 $syncedMetafields->push($metafield);
             }
@@ -448,18 +500,42 @@ final class MetafieldValues
         }
     }
 
-    /** @param list<array<string, mixed>> $items */
-    private function validateItems(array $items): void
+    private function parseAdoptionTimestamp(mixed $value): ?CarbonInterface
     {
-        Validator::make(['items' => $items], [
+        if ($value instanceof CarbonInterface) {
+            return $value;
+        }
+        if ($value instanceof DateTimeInterface) {
+            return Carbon::instance($value);
+        }
+        if (is_string($value) && trim($value) !== '') {
+            return Carbon::parse($value);
+        }
+
+        return null;
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function validateItems(array $items, bool $allowAdoptionFields = false): void
+    {
+        $allowedKeys = 'definitionId,clear,value,translations,translation_mode,expected_revision';
+        $rules = [
             'items' => ['required', 'array', 'list', 'min:1', 'max:'.MetafieldConfiguration::positiveInteger('nvl-metafields.limits.maximum_sync_items', 100)],
-            'items.*' => ['required', 'array:definitionId,clear,value,translations,translation_mode,expected_revision'],
+            'items.*' => ['required', 'array:'.$allowedKeys.($allowAdoptionFields ? ',id,created_at,createdAt,updated_at,updatedAt' : '')],
             'items.*.definitionId' => ['required', 'uuid', 'distinct'],
             'items.*.clear' => ['sometimes', 'boolean'],
             'items.*.translations' => ['sometimes', 'nullable', 'array'],
             'items.*.translation_mode' => ['sometimes', Rule::enum(TranslationSyncMode::class)],
             'items.*.expected_revision' => ['sometimes', 'nullable', 'integer', 'min:1'],
-        ])->validate();
+        ];
+        if ($allowAdoptionFields) {
+            $rules['items.*.id'] = ['sometimes', 'uuid'];
+            $rules['items.*.created_at'] = ['sometimes', 'date'];
+            $rules['items.*.createdAt'] = ['sometimes', 'date'];
+            $rules['items.*.updated_at'] = ['sometimes', 'date'];
+            $rules['items.*.updatedAt'] = ['sometimes', 'date'];
+        }
+        Validator::make(['items' => $items], $rules)->validate();
 
         foreach ($items as $index => $item) {
             $clear = in_array($item['clear'] ?? false, [true, 1, '1'], true);

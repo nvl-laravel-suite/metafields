@@ -70,6 +70,7 @@ These commands are registered by Composer-discovered package providers. Feature-
 - `php artisan nvl:metafields:definition-remove --help`
 - `php artisan nvl:metafields:doctor --help`
 - `php artisan nvl:metafields:list --help`
+- `php artisan nvl:metafields:prune-orphans --help`
 
 ## Verify the consumer
 

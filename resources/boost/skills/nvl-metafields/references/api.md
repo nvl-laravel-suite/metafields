@@ -42,6 +42,7 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Metafields\Services\Metafields\OwnerMetafieldAssignmentCatalog`
 - `Nvl\Metafields\Services\Metafields\OwnerMetafieldBatchReader`
 - `Nvl\Metafields\Support\MetafieldOwnerRegistry`
+- `Nvl\Metafields\Traits\DeletesMetafieldsOnOwnerDelete`
 - `Nvl\Metafields\Traits\HasMetafields`
 
 ## Nvl\Metafields\Contracts\HasMetafieldScope
@@ -734,6 +735,11 @@ resolved @param Illuminate\Database\Eloquent\Model $owner
 @param list<array<string, mixed>> $items
 @return Collection<int, Metafield>
 resolved @return Illuminate\Support\Collection<int, Nvl\Metafields\Models\Metafield>
+public function syncMany(array $entries, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, int $chunkSize=100): array
+@param list<array{owner: Model, items: list<array<string, mixed>>}> $entries
+resolved @param list<array{owner: Illuminate\Database\Eloquent\Model, items: list<array<string, mixed>>}> $entries
+@return list<Collection<int, Metafield>>
+resolved @return list<Illuminate\Support\Collection<int, Nvl\Metafields\Models\Metafield>>
 ```
 
 ## Nvl\Metafields\Services\Metafields\OwnerMetafieldAssignmentCatalog
@@ -780,10 +786,26 @@ public function supports(string $ownerType, Nvl\Metafields\Enums\MetafieldTypeEn
 public function supportsRuntimeEditing(string $ownerType): bool
 ```
 
+## Nvl\Metafields\Traits\DeletesMetafieldsOnOwnerDelete
+
+```text
+trait Nvl\Metafields\Traits\DeletesMetafieldsOnOwnerDelete
+```
+
 ## Nvl\Metafields\Traits\HasMetafields
 
 ```text
 trait Nvl\Metafields\Traits\HasMetafields
+public function scopeWhereMetafieldBoolean(Illuminate\Database\Eloquent\Builder $query, string $handle, bool $expected, bool $missingIsFalse=true): Illuminate\Database\Eloquent\Builder
+@param Builder<$this> $query
+resolved @param Illuminate\Database\Eloquent\Builder<$this> $query
+@return Builder<$this>
+resolved @return Illuminate\Database\Eloquent\Builder<$this>
+public function scopeWhereMetafieldEquals(Illuminate\Database\Eloquent\Builder $query, string $handle, string|int|float|bool|null $value): Illuminate\Database\Eloquent\Builder
+@param Builder<$this> $query
+resolved @param Illuminate\Database\Eloquent\Builder<$this> $query
+@return Builder<$this>
+resolved @return Illuminate\Database\Eloquent\Builder<$this>
 public function scopeWhereNvlMetafield(Illuminate\Database\Eloquent\Builder $query, string $handle, string|int|float|bool|null $value, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Metafields\Contracts\MetafieldBatchAuthorization $policy, string $operator="="): Illuminate\Database\Eloquent\Builder
 @param Builder<$this> $query
 resolved @param Illuminate\Database\Eloquent\Builder<$this> $query

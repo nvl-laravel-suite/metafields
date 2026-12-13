@@ -6,7 +6,9 @@ namespace Nvl\Metafields\Models;
 
 use Closure;
 use Illuminate\Container\Container;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,8 @@ use Nvl\Metafields\Services\MetafieldModelRegistry;
 use Nvl\Metafields\Services\Metafields\MetafieldReferenceRecordResolver;
 use Nvl\Metafields\Support\MetafieldReferenceModelRegistry;
 use Nvl\Support\Config\PackageStorage;
+use Nvl\Support\Relations\StringBelongsTo;
+use Nvl\Support\Relations\StringMorphTo;
 use Nvl\Translatable\Contracts\TranslatableModel;
 use Nvl\Translatable\Enums\RelatedTranslationDeletedRowPolicy;
 use Nvl\Translatable\Enums\TranslationMutationPolicy;
@@ -109,7 +113,10 @@ class Metafield extends Model implements TranslatableModel
         'revision' => 1,
     ];
 
-    protected static function newFactory(): MetafieldFactory
+    /**
+     * @return MetafieldFactory
+     */
+    protected static function newFactory(): Factory
     {
         return MetafieldFactory::new();
     }
@@ -174,7 +181,29 @@ class Metafield extends Model implements TranslatableModel
      */
     public function metafieldable(): MorphTo
     {
-        return $this->morphTo();
+        return StringMorphTo::forModel($this, 'metafieldable_id', 'metafieldable_type', 'metafieldable');
+    }
+
+    /**
+     * Use StringBelongsTo for varchar metafieldable_id lookups so whereHasMorph('metafieldable', ...) works on PostgreSQL UUID owners.
+     *
+     * @template TRelatedModel of Model
+     * @template TDeclaringModel of Model
+     *
+     * @param  Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $child
+     * @param  string  $foreignKey
+     * @param  string  $ownerKey
+     * @param  string  $relation
+     * @return BelongsTo<TRelatedModel, TDeclaringModel>
+     */
+    protected function newBelongsTo(Builder $query, Model $child, $foreignKey, $ownerKey, $relation)
+    {
+        if ($foreignKey === 'metafieldable_id') {
+            return new StringBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
+        }
+
+        return parent::newBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
     }
 
     /**

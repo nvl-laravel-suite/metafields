@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Nvl\Metafields\Services\Metafields;
 
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Nvl\Metafields\Enums\MetafieldTypeEnum;
+use Nvl\Metafields\Exceptions\InvalidMetafieldMutationException;
 use Nvl\Metafields\Models\Metafield;
 use Nvl\Metafields\Models\MetafieldDefinition;
 use Nvl\Metafields\Models\MetafieldTranslation;
@@ -75,6 +77,7 @@ final readonly class OwnerMetafieldRecordWriter
         array $translations,
         MetafieldDefinition $definition,
         TranslationSyncMode $mode = TranslationSyncMode::Patch,
+        ?CarbonInterface $explicitUpdatedAt = null,
     ): void {
         $isInitialOrRestoredWrite = $this->isInitialOrRestoredWrite($metafield);
         /** @var array<string, array{value: mixed}> $storedTranslations */
@@ -100,6 +103,17 @@ final readonly class OwnerMetafieldRecordWriter
 
         if (! $isInitialOrRestoredWrite) {
             $metafield->revision++;
+            if ($explicitUpdatedAt !== null) {
+                $metafield->setAttribute('updated_at', $explicitUpdatedAt);
+                $metafield->timestamps = false;
+                try {
+                    $metafield->save();
+                } finally {
+                    $metafield->timestamps = true;
+                }
+
+                return;
+            }
             $metafield->save();
         }
     }
@@ -107,7 +121,7 @@ final readonly class OwnerMetafieldRecordWriter
     /**
      * Persist one locale-neutral value or reference.
      */
-    public function syncValue(Metafield $metafield, mixed $value): void
+    public function syncValue(Metafield $metafield, mixed $value, ?CarbonInterface $explicitUpdatedAt = null): void
     {
         $isInitialOrRestoredWrite = $this->isInitialOrRestoredWrite($metafield);
         $metafield->loadMissing('definition');
@@ -123,6 +137,22 @@ final readonly class OwnerMetafieldRecordWriter
                 $definition->type->storeCast($value),
             );
             $metafield->referenced_id = null;
+        }
+
+        if ($explicitUpdatedAt !== null) {
+            $metafield->setAttribute('updated_at', $explicitUpdatedAt);
+            $metafield->timestamps = false;
+            try {
+                if ($isInitialOrRestoredWrite) {
+                    $metafield->saveQuietly();
+                } else {
+                    $metafield->save();
+                }
+            } finally {
+                $metafield->timestamps = true;
+            }
+
+            return;
         }
 
         if ($isInitialOrRestoredWrite) {
@@ -141,6 +171,9 @@ final readonly class OwnerMetafieldRecordWriter
         ?Metafield $metafield,
         Model $owner,
         string $definitionId,
+        ?string $explicitId = null,
+        ?CarbonInterface $explicitCreatedAt = null,
+        ?CarbonInterface $explicitUpdatedAt = null,
     ): Metafield {
         if ($metafield === null) {
             $metafield = new Metafield([
@@ -148,13 +181,43 @@ final readonly class OwnerMetafieldRecordWriter
                 'metafieldable_id' => ModelIdentifier::required($owner),
                 'metafieldable_type' => $owner->getMorphClass(),
             ]);
+            if ($explicitId !== null) {
+                $metafield->setAttribute($metafield->getKeyName(), strtolower($explicitId));
+            }
+            if ($explicitCreatedAt !== null || $explicitUpdatedAt !== null) {
+                $now = now();
+                $metafield->setAttribute('created_at', $explicitCreatedAt ?? $now);
+                $metafield->setAttribute('updated_at', $explicitUpdatedAt ?? $now);
+                $metafield->timestamps = false;
+                try {
+                    $metafield->save();
+                } finally {
+                    $metafield->timestamps = true;
+                }
+
+                return $metafield;
+            }
             $metafield->save();
 
             return $metafield;
         }
 
+        if ($explicitId !== null && strcasecmp($metafield->id, $explicitId) !== 0) {
+            throw new InvalidMetafieldMutationException('Cannot change the ID of an existing metafield record.');
+        }
+
         if ($metafield->trashed()) {
             $metafield->restore();
+        }
+
+        if ($explicitCreatedAt !== null) {
+            $metafield->setAttribute('created_at', $explicitCreatedAt);
+            $metafield->timestamps = false;
+            try {
+                $metafield->saveQuietly();
+            } finally {
+                $metafield->timestamps = true;
+            }
         }
 
         return $metafield;

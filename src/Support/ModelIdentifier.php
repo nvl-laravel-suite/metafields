@@ -6,6 +6,7 @@ namespace Nvl\Metafields\Support;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Nvl\Support\Owners\OwnerIdentifier;
 
 /**
  * Normalizes Eloquent model keys for string-compatible polymorphic columns.
@@ -22,7 +23,7 @@ final class ModelIdentifier
             );
         }
 
-        $normalized = (string) $identifier;
+        $normalized = (string) OwnerIdentifier::normalize($identifier);
 
         if (trim($normalized) === '') {
             throw new InvalidArgumentException(

@@ -14,7 +14,8 @@ final class MetafieldDoctorCommand extends Command
 {
     protected $signature = 'nvl:metafields:doctor
         {--strict : Treat warnings as failures}
-        {--format=text : Output format: text or json}';
+        {--format=text : Output format: text or json}
+        {--json : Output JSON (shorthand for --format=json)}';
 
     protected $description = 'Inspect Metafields schema, registries, authorization and bounded owner references';
 
@@ -24,7 +25,7 @@ final class MetafieldDoctorCommand extends Command
     {
         $checks = $doctor->inspect();
 
-        if ($this->option('format') === 'json') {
+        if ($this->option('json') || $this->option('format') === 'json') {
             $this->line((string) json_encode([
                 'package' => 'nvl/metafields',
                 'healthy' => ! $this->hasFailures($checks),
