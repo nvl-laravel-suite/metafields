@@ -6,6 +6,7 @@ namespace Nvl\Metafields\Models;
 
 use Closure;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -108,8 +109,10 @@ class MetafieldTranslation extends Model
      * Return the package's runtime fixture factory.
      *
      * @internal
+     *
+     * @return MetafieldTranslationFactory
      */
-    protected static function newFactory(): MetafieldTranslationFactory
+    protected static function newFactory(): Factory
     {
         return MetafieldTranslationFactory::new();
     }

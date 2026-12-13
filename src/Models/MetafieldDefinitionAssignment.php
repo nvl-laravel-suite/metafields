@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nvl\Metafields\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,7 +41,8 @@ class MetafieldDefinitionAssignment extends Model
 
     protected $table = self::TABLE;
 
-    protected static function newFactory(): MetafieldDefinitionAssignmentFactory
+    /** @return MetafieldDefinitionAssignmentFactory */
+    protected static function newFactory(): Factory
     {
         return MetafieldDefinitionAssignmentFactory::new();
     }
